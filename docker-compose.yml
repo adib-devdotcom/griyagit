@@ -10,10 +10,10 @@ services:
     environment:
       - APP_VERSION=0.1.0
     # Contoh pakai:
-    #   docker compose run --rm builder linux
-    #   docker compose run --rm builder windows
+    #   docker compose run --rm builder linux   (default — fokus saat ini)
+    #   docker compose run --rm builder windows (TODO, belum aktif di-maintain)
     #   docker compose run --rm builder all
-    command: ["all"]
+    command: ["linux"]
 
 volumes:
   go-cache:

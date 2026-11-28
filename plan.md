@@ -201,23 +201,33 @@ await window.go.main.App.BackupNow(repoId)
 - [ ] 2.6 `internal/backup` — scheduler jalan di background (`time.Ticker` per repo, interval/fixed time) **[BELUM ADA]**
 - [ ] 2.7 Desktop notification (sukses/gagal backup) via `beeep` atau native **[BELUM ADA]**
 
-### Phase 3 — Build & Packaging ✅ DONE (Linux, Windows)
+### Phase 3 — Build & Packaging ✅ DONE (Linux) · Windows/macOS → lihat TODO di README.md
 - [x] 3.1 Dockerfile builder (Go + Wails CLI + webkit2gtk-4.1 + mingw-w64 + nsis) **[REAL, teruji]**
-- [x] 3.2 docker-compose.yml (`docker compose run builder linux|windows|all`) **[REAL, teruji]**
+- [x] 3.2 docker-compose.yml (`docker compose run builder linux|windows|all`, default = `linux`) **[REAL, teruji]**
 - [x] 3.3 Build Linux native + fix tag `webkit2_41` **[REAL — terbukti jalan, app kebuka di desktop]**
 - [x] 3.4 Package `.deb` via nfpm **[REAL, terbukti valid: `dpkg-deb -I` sukses]**
-- [x] 3.5 Build Windows cross-compile (mingw-w64) + NSIS installer **[REAL, PE32+ terverifikasi]**
-- [ ] 3.6 Build macOS — **tidak bisa cross-compile dari Docker/Linux** (butuh macOS SDK asli). Rencana: GitHub Actions `macos-latest` runner.
-- [ ] 3.7 GitHub Actions workflow (matrix Linux/Windows/macOS) — **belum dibuat**
+- [x] 3.5 Build Windows cross-compile (mingw-w64) + NSIS installer **[REAL, PE32+ terverifikasi — tapi untuk sementara TIDAK di-maintain aktif, fokus Linux dulu]**
+- [ ] 3.6 Build macOS — **dipindah ke TODO di README.md.** Tidak bisa cross-compile dari Docker/Linux (butuh macOS SDK asli). Rencana: GitHub Actions `macos-latest` runner.
+- [ ] 3.7 GitHub Actions workflow (matrix Linux/Windows/macOS) — **dipindah ke TODO, belum dibuat**
 - [ ] 3.8 Package `.rpm` (opsional, nfpm sudah bisa, tinggal tambah target)
 
-### Phase 4 — Wiring Frontend ↔ Backend ❌ BELUM MULAI (ini prioritas berikutnya)
-- [ ] 4.1 Ganti data dummy `ScanRepos()` di Alpine `app()` → panggil `window.go.main.App.ScanRepos()`
-- [ ] 4.2 Repo Detail window → pakai `GetRepoStatus(path)` real, bukan object statis
-- [ ] 4.3 Backup Settings tab Config/Schedule → baca/tulis `GetConfig()`/`SaveConfig()` beneran
-- [ ] 4.4 Tombol "Backup Now" → panggil `BackupNow(path)` asli
-- [ ] 4.5 Settings page (scan paths) → tersambung ke config asli, bukan placeholder
-- [ ] 4.6 Loading state & error handling di UI saat manggil backend (saat ini UI asumsi selalu sukses)
+### Phase 4 — Wiring Frontend ↔ Backend ✅ DONE (Linux)
+- [x] 4.1 Ganti data dummy `ScanRepos()` di Alpine `app()` → panggil `window.go.main.App.ScanRepos()` **[REAL]**
+- [x] 4.2 Repo Detail window → commits dari `GetRecentCommits(path)` real, bukan object statis **[REAL]**
+- [x] 4.3 Backup Settings tab Config/Schedule → baca/tulis `GetConfig()`/`SaveConfig()` beneran **[REAL]**
+- [x] 4.4 Tombol "Backup Now" → panggil `BackupNow(path)` asli, update status/history dari `BackupResult` **[REAL]**
+- [ ] 4.5 Settings page (tombol +/- scan paths) → masih ubah state lokal saja, belum manggil `SaveConfig()` **[BELUM]**
+- [ ] 4.6 Loading spinner di UI saat scan (state `loading`/`scanError` sudah ada di JS, tapi belum ada elemen UI yang nampilin) **[BELUM]**
+
+### Phase 4.5 — Testing ✅ Integration test pertama (test repo, bukan repo asli)
+- [x] 4.7 `app_test.go` — test pakai bare-repo + clone sementara (`t.TempDir()`), **tidak pernah menyentuh repo asli di komputer manapun**
+  - Scanner nemu repo test ✅
+  - Deteksi dirty (modified/staged/untracked) ✅
+  - `ListRecentCommits` ✅
+  - `BackupNow` clean push ✅, skip-if-clean ✅
+  - Dokumentasi known-gap: pull conflict asli belum fallback ke branch baru (lihat 4.8)
+- [x] 4.8 **Bug ditemukan & DIPERBAIKI** lewat testing: `internal/git.run()` pakai `strings.TrimSpace()` ke seluruh output `git status --porcelain`, yang menghapus spasi kolom status di **baris pertama** → file "modified belum di-stage" bisa salah kehitung sebagai "staged" kalau kebetulan jadi baris pertama di output. Fix: trim cuma trailing newline (`strings.TrimRight(out, "\r\n")`). Regression test: `TestGetStatus_DirtyDetection`.
+- [ ] 4.9 **Known gap (belum diperbaiki):** `BackupNow` cuma fallback ke branch backup baru kalau tahap **push** yang gagal. Kalau `git pull` sendiri gagal karena merge conflict asli (baris sama diubah di kedua sisi), backup langsung gagal total dengan error mentah — belum ada fallback. Perlu: deteksi conflict dari `git pull`, `git merge --abort`, lalu commit+push ke branch backup baru (sama seperti alur push-conflict).
 
 ### Phase 5 — Fitur Lanjutan ❌ BELUM MULAI
 - [ ] 5.1 Scheduler per-repo jalan otomatis di background (bukan cuma manual klik)
@@ -229,10 +239,10 @@ await window.go.main.App.BackupNow(repoId)
 ### Ringkasan Singkat
 | Bagian | Status |
 |---|---|
-| UI/Wireframe | ✅ Selesai, tapi **data dummy** |
-| Backend logic (scan, git, config) | ✅ **Real**, tested, jalan |
-| Frontend ↔ Backend wiring | ❌ **Belum** — ini gap utama |
-| Build Linux (.deb) | ✅ **Real**, terbukti |
-| Build Windows (.exe/installer) | ✅ **Real**, terbukti |
-| Build macOS | ⏳ Perlu CI (GitHub Actions) |
+| UI/Wireframe | ✅ Selesai |
+| Backend logic (scan, git, config) | ✅ **Real**, tested (test repo), 1 bug ditemukan+diperbaiki |
+| Frontend ↔ Backend wiring | ✅ **Real** (Linux) — sisa: scan-paths settings & loading spinner |
+| Build Linux (.deb) | ✅ **Real**, terbukti — **fokus rilis v1.0.1** |
+| Build Windows (.exe/installer) | ⏸ Pernah berhasil, di-TODO-kan dulu (lihat README) |
+| Build macOS | ⏸ TODO di README — perlu CI (GitHub Actions) |
 | Scheduler otomatis & notifikasi | ❌ Belum ada |

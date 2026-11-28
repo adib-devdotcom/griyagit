@@ -10,6 +10,10 @@ export function GetConfig() {
   return window['go']['main']['App']['GetConfig']();
 }
 
+export function GetRecentCommits(arg1, arg2) {
+  return window['go']['main']['App']['GetRecentCommits'](arg1, arg2);
+}
+
 export function GetRepoStatus(arg1) {
   return window['go']['main']['App']['GetRepoStatus'](arg1);
 }

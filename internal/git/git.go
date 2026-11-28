@@ -4,6 +4,7 @@ package git
 
 import (
 	"bytes"
+	"fmt"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -31,7 +32,13 @@ func run(dir string, args ...string) (string, error) {
 	cmd.Stdout = &out
 	cmd.Stderr = &out
 	err := cmd.Run()
-	return strings.TrimSpace(out.String()), err
+	// PENTING: trim cuma trailing newline, JANGAN strings.TrimSpace() di seluruh blob.
+	// TrimSpace akan menghapus spasi di awal BARIS PERTAMA — dan untuk `git status
+	// --porcelain`, kolom pertama baris adalah spasi yang berarti (status index vs
+	// worktree). Kalau baris pertama kebetulan file "modified, belum di-stage"
+	// (format " M file"), TrimSpace menghapus spasi itu dan bikin parser salah
+	// hitung file itu sebagai staged, bukan modified.
+	return strings.TrimRight(out.String(), "\r\n"), err
 }
 
 // GetStatus mengembalikan status repo di path yang diberikan.
@@ -84,6 +91,37 @@ func GetStatus(path string) Status {
 	}
 
 	return s
+}
+
+type CommitInfo struct {
+	Hash   string `json:"hash"`
+	Msg    string `json:"msg"`
+	Author string `json:"author"`
+	Date   string `json:"date"`
+}
+
+// ListRecentCommits balikin N commit terakhir di branch aktif.
+func ListRecentCommits(path string, limit int) ([]CommitInfo, error) {
+	if limit <= 0 {
+		limit = 5
+	}
+	// format: hash<US>subject<US>author<US>date (pakai unit separator \x1f biar aman dari koma/pipe di message)
+	out, err := run(path, "log", fmt.Sprintf("-%d", limit), "--format=%h\x1f%s\x1f%an\x1f%ad", "--date=short")
+	if err != nil {
+		return nil, err
+	}
+	if out == "" {
+		return []CommitInfo{}, nil
+	}
+	var commits []CommitInfo
+	for _, line := range strings.Split(out, "\n") {
+		parts := strings.Split(line, "\x1f")
+		if len(parts) != 4 {
+			continue
+		}
+		commits = append(commits, CommitInfo{Hash: parts[0], Msg: parts[1], Author: parts[2], Date: parts[3]})
+	}
+	return commits, nil
 }
 
 // Pull menjalankan `git pull`.

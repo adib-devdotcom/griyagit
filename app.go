@@ -46,6 +46,11 @@ func (a *App) GetRepoStatus(path string) git.Status {
 	return git.GetStatus(path)
 }
 
+// GetRecentCommits balikin N commit terakhir repo (dipakai di Repo Detail window).
+func (a *App) GetRecentCommits(path string, limit int) ([]git.CommitInfo, error) {
+	return git.ListRecentCommits(path, limit)
+}
+
 // GetConfig balikin seluruh config aplikasi (scan paths, defaults, per-repo).
 func (a *App) GetConfig() config.Config {
 	return a.cfg
@@ -57,9 +62,21 @@ func (a *App) SaveConfig(cfg config.Config) error {
 	return config.Save(cfg)
 }
 
+// BackupResult dibalikin ke frontend supaya UI bisa tampilkan status/history
+// tanpa harus parsing string bebas.
+type BackupResult struct {
+	OK             bool   `json:"ok"`
+	Skipped        bool   `json:"skipped"`
+	Conflict       bool   `json:"conflict"`
+	ConflictBranch string `json:"conflictBranch,omitempty"`
+	Message        string `json:"message"`
+	Timestamp      string `json:"timestamp"`
+}
+
 // BackupNow jalankan backup manual untuk satu repo: pull -> commit+push,
 // fallback ke branch baru kalau push ke branch aktif gagal (conflict).
-func (a *App) BackupNow(path string) (string, error) {
+func (a *App) BackupNow(path string) (BackupResult, error) {
+	now := time.Now().Format("2006-01-02 15:04")
 	rc, ok := a.cfg.Repos[path]
 	bc := a.cfg.Defaults
 	if ok {
@@ -67,12 +84,12 @@ func (a *App) BackupNow(path string) (string, error) {
 	}
 
 	if out, err := git.Pull(path); err != nil {
-		return out, fmt.Errorf("git pull gagal: %w", err)
+		return BackupResult{OK: false, Message: out, Timestamp: now}, fmt.Errorf("git pull gagal: %w", err)
 	}
 
 	status := git.GetStatus(path)
 	if bc.SkipIfClean && !status.Dirty {
-		return "clean, skip backup", nil
+		return BackupResult{OK: true, Skipped: true, Message: "Clean, skip backup", Timestamp: now}, nil
 	}
 
 	msg := formatTemplate(bc.CommitTemplate, status.Branch)
@@ -85,14 +102,18 @@ func (a *App) BackupNow(path string) (string, error) {
 	if err != nil {
 		// push gagal -> kemungkinan conflict, push ke branch backup baru
 		newBranch := fmt.Sprintf("%s/%s", bc.ConflictPrefix, time.Now().Format("2006-01-02-1504"))
-		out2, err2 := git.PushToNewBranch(path, bc.Remote, newBranch)
+		_, err2 := git.PushToNewBranch(path, bc.Remote, newBranch)
 		if err2 != nil {
-			return out + "\n" + out2, fmt.Errorf("conflict, push ke branch baru juga gagal: %w", err2)
+			return BackupResult{OK: false, Message: out + " / " + err2.Error(), Timestamp: now},
+				fmt.Errorf("conflict, push ke branch baru juga gagal: %w", err2)
 		}
-		return fmt.Sprintf("conflict -> pushed ke branch baru %q", newBranch), nil
+		return BackupResult{
+			OK: true, Conflict: true, ConflictBranch: newBranch,
+			Message: fmt.Sprintf("Conflict → pushed ke branch baru %q", newBranch), Timestamp: now,
+		}, nil
 	}
 
-	return out, nil
+	return BackupResult{OK: true, Message: "Pushed to " + bc.Remote + "/" + branch, Timestamp: now}, nil
 }
 
 func formatTemplate(tmpl, branch string) string {

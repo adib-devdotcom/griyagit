@@ -920,7 +920,7 @@ function app() {
     repoView: 'list',
 
     settings: {
-      scanPaths: ['/home/adb/Projects', '/home/adb/Work'],
+      scanPaths: [],
       defaultSchedule: 'Every 6h',
       defaultCommitMsg: 'auto-backup: {timestamp}',
       skipIfClean: true,
@@ -929,70 +929,11 @@ function app() {
       notifyFail: true,
     },
 
-    repos: [
-      {
-        id: 1, name: 'git-gui', path: '~/Projects/Personal/git-gui',
-        branch: 'main', dirty: true, modified: 3, staged: 1, untracked: 2, ahead: 0, behind: 0,
-        lastCommit: 'a1b2c3d',
-        backup: { enabled: true, status: 'ok', lastRun: '06:00', schedType: 'interval', intervalHours: 6,
-          fixedTime: '03:00', commitMsg: 'auto-backup: {timestamp}', addAll: true, skipClean: true,
-          remote: 'origin', branchMode: 'active', conflictPrefix: 'backup', conflictBranch: '',
-          history: [
-            { ts: '2026-11-28 06:00', ok: true,  conflict: false, msg: 'Pushed to origin/main' },
-            { ts: '2026-11-28 00:00', ok: true,  conflict: false, msg: 'Pushed to origin/main' },
-            { ts: '2026-11-27 18:00', ok: false, conflict: true,  msg: 'Conflict → backup/2026-11-27-1800' },
-          ]
-        },
-        commits: [
-          { hash: 'a1b2c3d', msg: 'feat: add backup window UI', author: 'adb', date: '2026-11-28' },
-          { hash: 'e4f5a6b', msg: 'fix: dock icon alignment',   author: 'adb', date: '2026-11-27' },
-        ]
-      },
-      {
-        id: 2, name: 'portfolio', path: '~/Projects/Personal/portfolio',
-        branch: 'develop', dirty: false, modified: 0, staged: 0, untracked: 0, ahead: 2, behind: 0,
-        lastCommit: 'f7g8h9i',
-        backup: { enabled: true, status: 'conflict', lastRun: '03:00', schedType: 'fixed', intervalHours: 6,
-          fixedTime: '03:00', commitMsg: 'wip: {timestamp}', addAll: true, skipClean: true,
-          remote: 'origin', branchMode: 'active', conflictPrefix: 'backup', conflictBranch: '2026-11-28-0300',
-          history: [
-            { ts: '2026-11-28 03:00', ok: false, conflict: true,  msg: 'Conflict → backup/2026-11-28-0300' },
-            { ts: '2026-11-27 03:00', ok: true,  conflict: false, msg: 'Pushed to origin/develop' },
-          ]
-        },
-        commits: [
-          { hash: 'f7g8h9i', msg: 'chore: update deps', author: 'adb', date: '2026-11-27' },
-        ]
-      },
-      {
-        id: 3, name: 'bagipakai', path: '~/Projects/bagipakai',
-        branch: 'main', dirty: true, modified: 7, staged: 0, untracked: 3, ahead: 0, behind: 1,
-        lastCommit: 'j1k2l3m',
-        backup: { enabled: false, status: 'disabled', lastRun: '—', schedType: 'interval', intervalHours: 12,
-          fixedTime: '03:00', commitMsg: 'auto-backup: {timestamp}', addAll: true, skipClean: true,
-          remote: 'origin', branchMode: 'active', conflictPrefix: 'backup', conflictBranch: '',
-          history: []
-        },
-        commits: [
-          { hash: 'j1k2l3m', msg: 'feat: listing page v2', author: 'adb', date: '2026-11-26' },
-        ]
-      },
-      {
-        id: 4, name: 'pm3', path: '~/Work/pm3',
-        branch: 'feature/auth', dirty: false, modified: 0, staged: 0, untracked: 0, ahead: 0, behind: 0,
-        lastCommit: 'n4o5p6q',
-        backup: { enabled: true, status: 'ok', lastRun: '00:00', schedType: 'interval', intervalHours: 3,
-          fixedTime: '03:00', commitMsg: 'auto-backup: {timestamp}', addAll: true, skipClean: true,
-          remote: 'origin', branchMode: 'active', conflictPrefix: 'backup', conflictBranch: '',
-          history: [
-            { ts: '2026-11-28 00:00', ok: true, conflict: false, msg: 'Pushed to origin/feature-auth — skipped (clean)' },
-          ]
-        },
-        commits: [
-          { hash: 'n4o5p6q', msg: 'refactor: auth middleware', author: 'adb', date: '2026-11-25' },
-        ]
-      },
-    ],
+    cfg: null,        // config.Config mentah dari backend (sumber kebenaran)
+    repos: [],         // hasil mapping ScanRepos() + cfg.repos, diisi scanRepos()
+    loading: false,
+    scanError: '',
+    backupState: {},   // path -> {status, lastRun, conflictBranch, history[]} — hasil BackupNow() runtime
 
     windows: [],
     winZTop: 200,
@@ -1006,6 +947,13 @@ function app() {
         id: Date.now(), type: 'repo', title: repo.name,
         repo, x: off, y: off, w: 620, h: 500, z: ++this.winZTop,
       });
+      // lazy-load commits asli sekali per repo (bukan simulasi)
+      if (!repo.commits) {
+        repo.commits = [];
+        window.go.main.App.GetRecentCommits(repo.path, 5)
+          .then(commits => { repo.commits = commits || []; })
+          .catch(err => console.error('GetRecentCommits gagal:', err));
+      }
     },
 
     openBkWin(repo) {
@@ -1074,12 +1022,48 @@ function app() {
       return { ok:'OK', conflict:'Conflict', failed:'Failed', skipped:'Skipped', pending:'Pending' }[r.backup.status] || r.backup.status;
     },
 
-    backupNow(repo) {
-      alert(`Backup Now: ${repo.name}\n\nflow: pull → commit → push\n(This is a wireframe — no actual git ops)`);
+    async backupNow(repo) {
+      try {
+        const res = await window.go.main.App.BackupNow(repo.path);
+        const state = this.backupState[repo.path] || (this.backupState[repo.path] = { history: [] });
+        state.lastRun = res.timestamp;
+        state.status = res.skipped ? 'skipped' : res.conflict ? 'conflict' : (res.ok ? 'ok' : 'failed');
+        state.conflictBranch = res.conflictBranch || '';
+        state.history.unshift({ ts: res.timestamp, msg: res.message, ok: res.ok && !res.conflict, conflict: res.conflict });
+        repo.backup.status = state.status;
+        repo.backup.lastRun = state.lastRun;
+        repo.backup.conflictBranch = state.conflictBranch;
+        repo.backup.history = state.history;
+      } catch (err) {
+        console.error('BackupNow gagal:', err);
+        alert('Backup gagal: ' + err);
+      }
     },
 
-    saveBackupSettings(repo) {
-      alert(`Settings saved for ${repo.name}`);
+    async saveBackupSettings(repo) {
+      if (!this.cfg.repos) this.cfg.repos = {};
+      this.cfg.repos[repo.path] = {
+        path: repo.path,
+        backup: {
+          enabled: repo.backup.enabled,
+          scheduleType: repo.backup.schedType,
+          intervalHours: Number(repo.backup.intervalHours) || 6,
+          fixedTime: repo.backup.fixedTime,
+          commitTemplate: repo.backup.commitMsg,
+          stageAll: repo.backup.addAll,
+          skipIfClean: repo.backup.skipClean,
+          remote: repo.backup.remote,
+          branchMode: repo.backup.branchMode,
+          fixedBranch: '',
+          conflictPrefix: repo.backup.conflictPrefix,
+        },
+      };
+      try {
+        await window.go.main.App.SaveConfig(this.cfg);
+      } catch (err) {
+        console.error('SaveConfig gagal:', err);
+        alert('Gagal simpan config: ' + err);
+      }
     },
 
     treeGroups() {
@@ -1095,11 +1079,72 @@ function app() {
       return Object.entries(map).map(([root, repos]) => ({ root, repos }));
     },
 
-    scanRepos() {
-      alert('Rescanning directories… (wireframe)');
+    mapStatusToRepo(s) {
+      const rc = (this.cfg && this.cfg.repos) ? this.cfg.repos[s.path] : null;
+      const bc = rc ? rc.backup : ((this.cfg && this.cfg.defaults) || {});
+      const bs = this.backupState[s.path] || {};
+      return {
+        id: s.path,
+        name: s.name,
+        path: s.path,
+        branch: s.branch || '—',
+        dirty: s.dirty,
+        modified: s.modified || 0,
+        staged: s.staged || 0,
+        untracked: s.untracked || 0,
+        ahead: s.ahead || 0,
+        behind: s.behind || 0,
+        lastCommit: s.lastCommit || '—',
+        error: s.error || '',
+        commits: null,
+        backup: {
+          enabled: !!(bc && bc.enabled),
+          commitMsg: (bc && bc.commitTemplate) || 'auto-backup: {timestamp}',
+          addAll: bc ? (bc.stageAll !== false) : true,
+          skipClean: bc ? (bc.skipIfClean !== false) : true,
+          remote: (bc && bc.remote) || 'origin',
+          branchMode: (bc && bc.branchMode) || 'active',
+          conflictPrefix: (bc && bc.conflictPrefix) || 'backup',
+          schedType: (bc && bc.scheduleType) || 'interval',
+          intervalHours: (bc && bc.intervalHours) || 6,
+          fixedTime: (bc && bc.fixedTime) || '03:00',
+          status: bs.status || 'pending',
+          lastRun: bs.lastRun || '',
+          conflictBranch: bs.conflictBranch || '',
+          history: bs.history || [],
+        },
+      };
     },
 
-    init() { /* page starts at dashboard, no auto window */ }
+    async scanRepos() {
+      this.loading = true;
+      this.scanError = '';
+      try {
+        const statuses = await window.go.main.App.ScanRepos();
+        this.repos = (statuses || []).map(s => this.mapStatusToRepo(s));
+      } catch (err) {
+        console.error('ScanRepos gagal:', err);
+        this.scanError = 'Scan gagal: ' + err;
+      }
+      this.loading = false;
+    },
+
+    async init() {
+      this.loading = true;
+      try {
+        this.cfg = await window.go.main.App.GetConfig();
+        this.settings.scanPaths = this.cfg.scanPaths || [];
+        if (this.cfg.defaults) {
+          this.settings.defaultCommitMsg = this.cfg.defaults.commitTemplate || this.settings.defaultCommitMsg;
+          this.settings.skipIfClean = this.cfg.defaults.skipIfClean !== false;
+          this.settings.conflictPrefix = this.cfg.defaults.conflictPrefix || this.settings.conflictPrefix;
+        }
+      } catch (err) {
+        console.error('GetConfig gagal:', err);
+        this.cfg = { scanPaths: [], defaults: {}, repos: {} };
+      }
+      await this.scanRepos();
+    }
   };
 }
 </script>

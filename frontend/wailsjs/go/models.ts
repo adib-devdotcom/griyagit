@@ -107,6 +107,24 @@ export namespace config {
 
 export namespace git {
 	
+	export class CommitInfo {
+	    hash: string;
+	    msg: string;
+	    author: string;
+	    date: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new CommitInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.hash = source["hash"];
+	        this.msg = source["msg"];
+	        this.author = source["author"];
+	        this.date = source["date"];
+	    }
+	}
 	export class Status {
 	    path: string;
 	    name: string;
@@ -137,6 +155,33 @@ export namespace git {
 	        this.behind = source["behind"];
 	        this.lastCommit = source["lastCommit"];
 	        this.error = source["error"];
+	    }
+	}
+
+}
+
+export namespace main {
+	
+	export class BackupResult {
+	    ok: boolean;
+	    skipped: boolean;
+	    conflict: boolean;
+	    conflictBranch?: string;
+	    message: string;
+	    timestamp: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new BackupResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ok = source["ok"];
+	        this.skipped = source["skipped"];
+	        this.conflict = source["conflict"];
+	        this.conflictBranch = source["conflictBranch"];
+	        this.message = source["message"];
+	        this.timestamp = source["timestamp"];
 	    }
 	}
 
