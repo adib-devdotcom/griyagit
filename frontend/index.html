@@ -1022,18 +1022,22 @@ function app() {
       return { ok:'OK', conflict:'Conflict', failed:'Failed', skipped:'Skipped', pending:'Pending' }[r.backup.status] || r.backup.status;
     },
 
+    applyBackupResult(repo, res) {
+      const state = this.backupState[repo.path] || (this.backupState[repo.path] = { history: [] });
+      state.lastRun = res.timestamp;
+      state.status = res.skipped ? 'skipped' : res.conflict ? 'conflict' : (res.ok ? 'ok' : 'failed');
+      state.conflictBranch = res.conflictBranch || '';
+      state.history.unshift({ ts: res.timestamp, msg: res.message, ok: res.ok && !res.conflict, conflict: res.conflict });
+      repo.backup.status = state.status;
+      repo.backup.lastRun = state.lastRun;
+      repo.backup.conflictBranch = state.conflictBranch;
+      repo.backup.history = state.history;
+    },
+
     async backupNow(repo) {
       try {
         const res = await window.go.main.App.BackupNow(repo.path);
-        const state = this.backupState[repo.path] || (this.backupState[repo.path] = { history: [] });
-        state.lastRun = res.timestamp;
-        state.status = res.skipped ? 'skipped' : res.conflict ? 'conflict' : (res.ok ? 'ok' : 'failed');
-        state.conflictBranch = res.conflictBranch || '';
-        state.history.unshift({ ts: res.timestamp, msg: res.message, ok: res.ok && !res.conflict, conflict: res.conflict });
-        repo.backup.status = state.status;
-        repo.backup.lastRun = state.lastRun;
-        repo.backup.conflictBranch = state.conflictBranch;
-        repo.backup.history = state.history;
+        this.applyBackupResult(repo, res);
       } catch (err) {
         console.error('BackupNow gagal:', err);
         alert('Backup gagal: ' + err);
@@ -1144,6 +1148,15 @@ function app() {
         this.cfg = { scanPaths: [], defaults: {}, repos: {} };
       }
       await this.scanRepos();
+
+      // Dengerin event dari scheduler background (auto-backup) di Go,
+      // biar UI update live tanpa perlu rescan manual.
+      if (window.runtime && window.runtime.EventsOn) {
+        window.runtime.EventsOn('backup:auto-completed', (payload) => {
+          const repo = this.repos.find(r => r.path === payload.path);
+          if (repo) this.applyBackupResult(repo, payload.result);
+        });
+      }
     }
   };
 }

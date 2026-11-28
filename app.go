@@ -6,6 +6,9 @@ import (
 	"strings"
 	"time"
 
+	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"griyagit/internal/backup"
 	"griyagit/internal/config"
 	"griyagit/internal/git"
 	"griyagit/internal/scanner"
@@ -14,8 +17,9 @@ import (
 // App struct — semua method exported di sini otomatis bisa dipanggil
 // dari frontend lewat window.go.main.App.<Nama>(...)
 type App struct {
-	ctx context.Context
-	cfg config.Config
+	ctx       context.Context
+	cfg       config.Config
+	scheduler *backup.Scheduler
 }
 
 func NewApp() *App {
@@ -25,6 +29,44 @@ func NewApp() *App {
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+
+	// Scheduler auto-backup: jalan di background, cek tiap menit repo mana
+	// yang "due" (berdasarkan jadwal per-repo), lalu panggil BackupNow asli.
+	a.scheduler = backup.New(a.runScheduledBackup, a.listScannedRepoPaths)
+	a.scheduler.UpdateConfig(a.cfg)
+	a.scheduler.Start()
+}
+
+func (a *App) shutdown(ctx context.Context) {
+	if a.scheduler != nil {
+		a.scheduler.Stop()
+	}
+}
+
+// listScannedRepoPaths dipanggil scheduler tiap tick untuk tahu repo mana
+// saja yang ada (hasil scan ulang scanPaths yang dikonfigurasi).
+func (a *App) listScannedRepoPaths() []string {
+	paths, err := scanner.Scan(a.cfg.ScanPaths)
+	if err != nil {
+		return nil
+	}
+	return paths
+}
+
+// runScheduledBackup dipanggil scheduler saat sebuah repo "due" untuk
+// auto-backup. Hasilnya di-emit ke frontend lewat event, bukan return value,
+// karena ini jalan di goroutine background tanpa caller langsung dari UI.
+func (a *App) runScheduledBackup(path string) {
+	res, err := a.BackupNow(path)
+	if err != nil {
+		res.Message = err.Error()
+	}
+	if a.ctx != nil {
+		wailsruntime.EventsEmit(a.ctx, "backup:auto-completed", map[string]interface{}{
+			"path":   path,
+			"result": res,
+		})
+	}
 }
 
 // ScanRepos scan semua scanPaths yang dikonfigurasi, lalu kembalikan
@@ -59,6 +101,9 @@ func (a *App) GetConfig() config.Config {
 // SaveConfig simpan config baru ke disk dan ke memory.
 func (a *App) SaveConfig(cfg config.Config) error {
 	a.cfg = cfg
+	if a.scheduler != nil {
+		a.scheduler.UpdateConfig(cfg) // jadwal baru langsung dipakai, tanpa perlu restart app
+	}
 	return config.Save(cfg)
 }
 
