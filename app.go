@@ -129,7 +129,32 @@ func (a *App) BackupNow(path string) (BackupResult, error) {
 	}
 
 	if out, err := git.Pull(path); err != nil {
-		return BackupResult{OK: false, Message: out, Timestamp: now}, fmt.Errorf("git pull gagal: %w", err)
+		// Pull gagal — biasanya karena merge conflict beneran (baris yang sama
+		// diubah di dua sisi), atau working tree lokal menghalangi merge.
+		// Jangan coba resolve otomatis: abort merge yang mungkin lagi jalan
+		// (no-op kalau memang gak ada merge in progress), commit kerjaan lokal
+		// yang ada, lalu push ke branch backup baru biar gak ada yang hilang.
+		// User tetap harus merge manual nanti buat nyatuin sama remote.
+		git.AbortMerge(path)
+
+		status := git.GetStatus(path)
+		msg := formatTemplate(bc.CommitTemplate, status.Branch)
+		if _, cerr := git.CommitLocal(path, msg); cerr != nil {
+			return BackupResult{OK: false, Message: out + " / commit lokal gagal: " + cerr.Error(), Timestamp: now},
+				fmt.Errorf("git pull gagal (conflict) dan commit lokal juga gagal: %w", cerr)
+		}
+
+		newBranch := fmt.Sprintf("%s/%s", bc.ConflictPrefix, time.Now().Format("2006-01-02-1504"))
+		if _, perr := git.PushToNewBranch(path, bc.Remote, newBranch); perr != nil {
+			return BackupResult{OK: false, Message: out + " / push ke branch baru gagal: " + perr.Error(), Timestamp: now},
+				fmt.Errorf("git pull gagal (conflict), push ke branch baru juga gagal: %w", perr)
+		}
+
+		return BackupResult{
+			OK: true, Conflict: true, ConflictBranch: newBranch,
+			Message: fmt.Sprintf("Pull conflict → kerjaan lokal diamankan ke branch baru %q (perlu merge manual)", newBranch),
+			Timestamp: now,
+		}, nil
 	}
 
 	status := git.GetStatus(path)

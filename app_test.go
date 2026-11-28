@@ -156,11 +156,12 @@ func TestBackupNow_SkipIfClean(t *testing.T) {
 	}
 }
 
-// TestBackupNow_PullConflict_KnownGap mendokumentasikan GAP: kalau `git pull` gagal
-// karena konflik merge beneran (baris yang sama diubah di kedua sisi), BackupNow
-// saat ini cuma balikin error mentah dari `git pull` — belum fallback ke branch baru.
-// Fallback branch cuma kepake kalau tahap PUSH yang gagal, bukan tahap PULL.
-func TestBackupNow_PullConflict_KnownGap(t *testing.T) {
+// TestBackupNow_PullConflict_FallbackBranch mencoba kasus pull conflict
+// beneran (baris yang sama diubah di kedua sisi). BackupNow harus abort merge
+// yang nyangkut, commit kerjaan lokal, lalu push ke branch backup baru —
+// bukan gagal total. Kerjaan lokal harus bisa dipastikan ada di branch baru
+// itu di remote.
+func TestBackupNow_PullConflict_FallbackBranch(t *testing.T) {
 	remote, work := setupTestRepo(t)
 
 	other := filepath.Join(t.TempDir(), "other")
@@ -185,8 +186,28 @@ func TestBackupNow_PullConflict_KnownGap(t *testing.T) {
 	}}
 
 	res, err := a.BackupNow(work)
-	if err == nil {
-		t.Fatalf("diharapkan error pull conflict, tapi sukses: %+v", res)
+	if err != nil {
+		t.Fatalf("BackupNow harusnya fallback sukses, malah error: %v (res: %+v)", err, res)
 	}
-	t.Logf("[KNOWN GAP] BackupNow gagal total saat pull conflict (belum fallback branch): %v", err)
+	if !res.OK || !res.Conflict || res.ConflictBranch == "" {
+		t.Fatalf("hasil harusnya OK + Conflict + ConflictBranch terisi, dapat: %+v", res)
+	}
+
+	// repo harus bersih (merge beneran ke-abort, bukan nyangkut setengah jalan)
+	status := git.GetStatus(work)
+	if status.Dirty {
+		t.Fatalf("working tree harusnya bersih setelah fallback, malah dirty: %+v", status)
+	}
+
+	// kerjaan lokal harus benar-benar ada di branch baru itu di remote
+	verify := filepath.Join(t.TempDir(), "verify")
+	runGit(t, filepath.Dir(work), "clone", "--branch", res.ConflictBranch, remote, verify)
+	content, err := os.ReadFile(filepath.Join(verify, "README.md"))
+	if err != nil {
+		t.Fatalf("gagal baca README dari branch backup: %v", err)
+	}
+	if !strings.Contains(string(content), "diubah dari work (conflict)") {
+		t.Fatalf("branch backup gak berisi kerjaan lokal, isi: %s", content)
+	}
 }
+

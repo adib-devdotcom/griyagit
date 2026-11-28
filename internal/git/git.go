@@ -150,3 +150,25 @@ func CommitAndPush(path, message, remote, branch string) (string, error) {
 func PushToNewBranch(path, remote, newBranch string) (string, error) {
 	return run(path, "push", remote, "HEAD:refs/heads/"+newBranch)
 }
+
+// AbortMerge membatalkan merge yang sedang berjalan (dipakai waktu `git pull`
+// gagal karena conflict). Kalau memang tidak ada merge in progress, git akan
+// balikin error "There is no merge to abort" — caller boleh abaikan error ini,
+// karena tujuannya cuma memastikan repo gak nyangkut di state conflict.
+func AbortMerge(path string) (string, error) {
+	return run(path, "merge", "--abort")
+}
+
+// CommitLocal staging semua perubahan dan commit lokal TANPA push. Dipakai
+// saat pull gagal, supaya kerjaan user yang belum ter-commit gak ikut hilang
+// waktu merge di-abort. "nothing to commit" dianggap bukan error.
+func CommitLocal(path, message string) (string, error) {
+	if out, err := run(path, "add", "-A"); err != nil {
+		return out, err
+	}
+	out, err := run(path, "commit", "-m", message)
+	if err != nil && strings.Contains(out, "nothing to commit") {
+		return out, nil
+	}
+	return out, err
+}
