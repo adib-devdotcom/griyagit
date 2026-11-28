@@ -1,0 +1,23 @@
+# Build artifacts
+/build/bin/
+/dist/
+/go-cache/
+
+# Go
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Wails
+frontend/dist/
+frontend/node_modules/
+
+# Editor/OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Logs
+*.log

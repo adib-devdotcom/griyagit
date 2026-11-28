@@ -1,0 +1,102 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"griyagit/internal/config"
+	"griyagit/internal/git"
+	"griyagit/internal/scanner"
+)
+
+// App struct — semua method exported di sini otomatis bisa dipanggil
+// dari frontend lewat window.go.main.App.<Nama>(...)
+type App struct {
+	ctx context.Context
+	cfg config.Config
+}
+
+func NewApp() *App {
+	cfg, _ := config.Load()
+	return &App{cfg: cfg}
+}
+
+func (a *App) startup(ctx context.Context) {
+	a.ctx = ctx
+}
+
+// ScanRepos scan semua scanPaths yang dikonfigurasi, lalu kembalikan
+// status tiap repo yang ditemukan.
+func (a *App) ScanRepos() ([]git.Status, error) {
+	paths, err := scanner.Scan(a.cfg.ScanPaths)
+	if err != nil {
+		return nil, err
+	}
+	statuses := make([]git.Status, 0, len(paths))
+	for _, p := range paths {
+		statuses = append(statuses, git.GetStatus(p))
+	}
+	return statuses, nil
+}
+
+// GetRepoStatus refresh status satu repo saja (dipakai saat buka Repo Detail window).
+func (a *App) GetRepoStatus(path string) git.Status {
+	return git.GetStatus(path)
+}
+
+// GetConfig balikin seluruh config aplikasi (scan paths, defaults, per-repo).
+func (a *App) GetConfig() config.Config {
+	return a.cfg
+}
+
+// SaveConfig simpan config baru ke disk dan ke memory.
+func (a *App) SaveConfig(cfg config.Config) error {
+	a.cfg = cfg
+	return config.Save(cfg)
+}
+
+// BackupNow jalankan backup manual untuk satu repo: pull -> commit+push,
+// fallback ke branch baru kalau push ke branch aktif gagal (conflict).
+func (a *App) BackupNow(path string) (string, error) {
+	rc, ok := a.cfg.Repos[path]
+	bc := a.cfg.Defaults
+	if ok {
+		bc = rc.Backup
+	}
+
+	if out, err := git.Pull(path); err != nil {
+		return out, fmt.Errorf("git pull gagal: %w", err)
+	}
+
+	status := git.GetStatus(path)
+	if bc.SkipIfClean && !status.Dirty {
+		return "clean, skip backup", nil
+	}
+
+	msg := formatTemplate(bc.CommitTemplate, status.Branch)
+	branch := status.Branch
+	if bc.BranchMode == "fixed" && bc.FixedBranch != "" {
+		branch = bc.FixedBranch
+	}
+
+	out, err := git.CommitAndPush(path, msg, bc.Remote, branch)
+	if err != nil {
+		// push gagal -> kemungkinan conflict, push ke branch backup baru
+		newBranch := fmt.Sprintf("%s/%s", bc.ConflictPrefix, time.Now().Format("2006-01-02-1504"))
+		out2, err2 := git.PushToNewBranch(path, bc.Remote, newBranch)
+		if err2 != nil {
+			return out + "\n" + out2, fmt.Errorf("conflict, push ke branch baru juga gagal: %w", err2)
+		}
+		return fmt.Sprintf("conflict -> pushed ke branch baru %q", newBranch), nil
+	}
+
+	return out, nil
+}
+
+func formatTemplate(tmpl, branch string) string {
+	out := strings.ReplaceAll(tmpl, "{timestamp}", time.Now().Format("2006-01-02 15:04:05"))
+	out = strings.ReplaceAll(out, "{branch}", branch)
+	return out
+}

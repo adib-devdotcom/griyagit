@@ -1,0 +1,19 @@
+services:
+  builder:
+    build:
+      context: .
+      dockerfile: build/docker/Dockerfile
+    image: griyagit-builder
+    volumes:
+      - .:/src
+      - go-cache:/go
+    environment:
+      - APP_VERSION=0.1.0
+    # Contoh pakai:
+    #   docker compose run --rm builder linux
+    #   docker compose run --rm builder windows
+    #   docker compose run --rm builder all
+    command: ["all"]
+
+volumes:
+  go-cache:

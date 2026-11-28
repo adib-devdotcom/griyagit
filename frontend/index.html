@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GitScout</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400&display=swap">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/alpinejs/3.13.5/cdn.min.js" defer></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    [x-cloak] { display: none !important; }
+    ul, ol { list-style: none; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #1e1e2e;
+      --sf:      #28283e;
+      --sf2:     #32324a;
+      --sf3:     #3a3a52;
+      --bd:      #44446a;
+      --tx:      #cdd6f4;
+      --mt:      #6c7086;
+      --ac:      #cba6f7;
+      --ac2:     #b4befe;
+      --ok:      #a6e3a1;
+      --wa:      #fab387;
+      --er:      #f38ba8;
+      --bl:      #89b4fa;
+      --dock-bg: rgba(22,22,36,0.94);
+      --win-bg:  #1e1e2e;
+      --win-bar: #252538;
+      --win-bd:  #44446a;
+      --shadow:  0 32px 80px rgba(0,0,0,.7), 0 8px 24px rgba(0,0,0,.5);
+      --r:       12px;
+    }
+
+    html, body {
+      width: 100%; height: 100%; margin: 0; overflow: hidden;
+      background: var(--bg);
+      font: 13px/1.5 'Inter', system-ui, sans-serif;
+      color: var(--tx);
+    }
+
+    /* ── DESKTOP AREA (above dock) ── */
+    #app {
+      position: fixed; inset: 0; bottom: 72px;
+      background: radial-gradient(ellipse at 30% 20%, #2a1f4a 0%, #1e1e2e 65%);
+      overflow: hidden;
+    }
+
+    /* ── PAGE AREA (fills desktop, below windows) ── */
+    #page-area {
+      position: absolute; inset: 0;
+      overflow-y: auto;
+      padding: 28px 32px 16px;
+    }
+
+    /* ── DOCK ── */
+    #dock {
+      position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+      background: var(--dock-bg);
+      backdrop-filter: blur(24px);
+      border: 1px solid rgba(255,255,255,.1);
+      border-radius: 20px;
+      padding: 8px 14px;
+      display: flex; align-items: center; gap: 4px;
+      box-shadow: 0 8px 32px rgba(0,0,0,.6);
+      z-index: 9000;
+    }
+
+    .dock-btn {
+      position: relative;
+      width: 48px; height: 48px;
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: var(--tx);
+      transition: background .15s, transform .1s;
+    }
+    .dock-btn:hover { background: rgba(255,255,255,.1); transform: scale(1.1); }
+    .dock-btn.active { background: rgba(203,166,247,.2); }
+    .dock-btn .tooltip {
+      position: absolute; bottom: calc(100% + 10px); left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,.85); color: #fff;
+      font-size: 11px; font-family: 'Inter', sans-serif;
+      padding: 3px 8px; border-radius: 6px;
+      white-space: nowrap; pointer-events: none;
+      opacity: 0; transition: opacity .15s;
+    }
+    .dock-btn:hover .tooltip { opacity: 1; }
+    .dock-sep { width: 1px; height: 32px; background: rgba(255,255,255,.12); margin: 0 4px; }
+
+    /* ── PAGE TYPOGRAPHY ── */
+    .page-title { font-size: 20px; font-weight: 700; color: var(--tx); margin: 0 0 4px; }
+    .page-sub   { font-size: 13px; color: var(--mt); margin: 0 0 20px; }
+
+    /* ── STAT CARDS ── */
+    .stat-row { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+    .stat-card {
+      flex: 1 1 160px;
+      background: var(--sf); border: 1px solid var(--bd);
+      border-radius: var(--r); padding: 16px 18px;
+    }
+    .stat-num { font-size: 28px; font-weight: 700; color: var(--ac); }
+    .stat-lbl { font-size: 11px; color: var(--mt); margin-top: 2px; text-transform: uppercase; letter-spacing: .05em; }
+
+    /* ── TABLE ── */
+    .tbl-wrap { background: var(--sf); border: 1px solid var(--bd); border-radius: var(--r); overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; }
+    thead th {
+      background: var(--sf2); padding: 10px 14px;
+      text-align: left; font-size: 11px; font-weight: 600;
+      color: var(--mt); text-transform: uppercase; letter-spacing: .05em;
+      border-bottom: 1px solid var(--bd);
+    }
+    tbody tr { border-bottom: 1px solid rgba(68,68,106,.4); }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: rgba(255,255,255,.03); }
+    tbody td { padding: 10px 14px; font-size: 12px; color: var(--tx); }
+    tbody td.mono { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--mt); }
+
+    /* ── BADGES / TAGS ── */
+    .tag {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 10px; font-weight: 600; letter-spacing: .04em;
+    }
+    .tag.ok { background: rgba(166,227,161,.18); color: var(--ok); }
+    .tag.wa { background: rgba(250,179,135,.18); color: var(--wa); }
+    .tag.er { background: rgba(243,139,168,.18); color: var(--er); }
+    .tag.dm { background: rgba(108,112,134,.18); color: var(--mt); }
+    .tag.bl { background: rgba(137,180,250,.18); color: var(--bl); }
+
+    /* backup dot */
+    .bk-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .bk-ok   { background: var(--ok); }
+    .bk-wa   { background: var(--wa); }
+    .bk-er   { background: var(--er); }
+    .bk-off  { background: var(--mt); }
+    .bk-pend { background: var(--bl); }
+
+    /* dirty dot */
+    .dirty-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--wa); display: inline-block; }
+
+    /* ── TOOLBAR ── */
+    .toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .search-box {
+      flex: 1 1 220px;
+      background: var(--sf2); border: 1px solid var(--bd);
+      border-radius: 8px; padding: 7px 12px;
+      color: var(--tx); font: inherit; font-size: 12px;
+      outline: none;
+    }
+    .search-box:focus { border-color: var(--ac); }
+    .filt-btn {
+      background: var(--sf2); border: 1px solid var(--bd);
+      border-radius: 8px; padding: 7px 12px;
+      color: var(--mt); font: inherit; font-size: 12px;
+      cursor: pointer; transition: .15s;
+    }
+    .filt-btn:hover, .filt-btn.active { background: rgba(203,166,247,.2); border-color: var(--ac); color: var(--ac); }
+
+    /* ── ICON BUTTON ── */
+    .icon-btn {
+      background: transparent; border: none; cursor: pointer;
+      color: var(--mt); font-size: 15px; padding: 4px 6px;
+      border-radius: 6px; transition: .15s;
+      display: inline-flex; align-items: center;
+    }
+    .icon-btn:hover { background: rgba(255,255,255,.08); color: var(--tx); }
+
+    /* ── SETTINGS PAGE ── */
+    .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media(max-width:700px) { .settings-grid { grid-template-columns: 1fr; } }
+    .settings-card {
+      background: var(--sf); border: 1px solid var(--bd);
+      border-radius: var(--r); padding: 18px 20px;
+    }
+    .settings-card h3 { font-size: 13px; font-weight: 600; margin: 0 0 12px; color: var(--ac); }
+    .form-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .form-lbl { font-size: 12px; color: var(--tx); }
+    .form-sub { font-size: 11px; color: var(--mt); margin-top: 2px; }
+    .form-ctrl input[type=text], .form-ctrl select, .form-ctrl input[type=number] {
+      background: var(--sf2); border: 1px solid var(--bd);
+      border-radius: 6px; padding: 5px 10px;
+      color: var(--tx); font: inherit; font-size: 12px;
+      outline: none; min-width: 140px;
+    }
+    .form-ctrl input:focus, .form-ctrl select:focus { border-color: var(--ac); }
+
+    /* toggle */
+    .toggle { position: relative; display: inline-block; width: 36px; height: 20px; }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; cursor: pointer; inset: 0;
+      background: var(--sf3); border-radius: 999px; transition: .2s;
+    }
+    .slider::before {
+      content: ''; position: absolute;
+      width: 14px; height: 14px; border-radius: 50%;
+      background: #fff; left: 3px; top: 3px; transition: .2s;
+    }
+    input:checked + .slider { background: var(--ac); }
+    input:checked + .slider::before { transform: translateX(16px); }
+
+    /* ── WINDOW LAYER ── */
+    #win-layer {
+      position: absolute; inset: 0; pointer-events: none;
+      z-index: 100;
+    }
+
+    /* ── WINDOW ── */
+    .win {
+      position: absolute;
+      background: var(--win-bg);
+      border: 1px solid var(--win-bd);
+      border-radius: var(--r);
+      box-shadow: var(--shadow);
+      display: flex; flex-direction: column;
+      pointer-events: all;
+      min-width: 320px; min-height: 200px;
+      overflow: hidden;
+    }
+    .win-bar {
+      background: var(--win-bar);
+      border-bottom: 1px solid var(--win-bd);
+      padding: 10px 14px;
+      display: flex; align-items: center; gap: 8px;
+      cursor: grab; user-select: none;
+      border-radius: var(--r) var(--r) 0 0;
+    }
+    .win-bar:active { cursor: grabbing; }
+    .win-controls { display: flex; gap: 6px; }
+    .win-btn {
+      width: 12px; height: 12px; border-radius: 50%;
+      border: none; cursor: pointer; flex-shrink: 0;
+    }
+    .win-close  { background: #ff5f57; }
+    .win-min    { background: #febc2e; }
+    .win-max    { background: #28c840; }
+    .win-title  { flex: 1; font-size: 12px; font-weight: 600; color: var(--tx); text-align: center; margin-right: 42px; }
+    .win-body   { flex: 1; overflow-y: auto; padding: 16px 18px; }
+    .win-resize {
+      position: absolute; bottom: 0; right: 0;
+      width: 16px; height: 16px; cursor: se-resize;
+      display: flex; align-items: flex-end; justify-content: flex-end;
+      padding: 3px; color: var(--mt); font-size: 10px;
+    }
+
+    /* tab switcher inside win-bar */
+    .win-tab {
+      background: transparent; border: none; cursor: pointer;
+      color: var(--mt); font: 500 11px 'Inter', sans-serif;
+      padding: 3px 10px; border-radius: 5px; transition: .15s;
+    }
+    .win-tab:hover  { color: var(--tx); background: rgba(255,255,255,.07); }
+    .win-tab.active { color: var(--tx); background: var(--sf2); }
+
+    /* Win content */
+    .win-h2 { font-size: 14px; font-weight: 700; margin: 0 0 2px; }
+    .win-sub { font-size: 11px; color: var(--mt); margin: 0 0 14px; }
+    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .detail-cell { background: var(--sf); border: 1px solid var(--bd); border-radius: 8px; padding: 10px 12px; }
+    .detail-cell-lbl { font-size: 10px; color: var(--mt); text-transform: uppercase; letter-spacing: .04em; }
+    .detail-cell-val { font-size: 13px; font-weight: 600; margin-top: 2px; }
+    .detail-cell-val.mono { font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 14px; border-radius: 8px;
+      font: 600 12px 'Inter', sans-serif; cursor: pointer;
+      border: 1px solid transparent; transition: .15s;
+    }
+    .btn-primary { background: var(--ac); color: #1e1e2e; border-color: var(--ac); }
+    .btn-primary:hover { filter: brightness(1.1); }
+    .btn-ghost { background: transparent; color: var(--mt); border-color: var(--bd); }
+    .btn-ghost:hover { background: rgba(255,255,255,.07); color: var(--tx); }
+    .btn-warn  { background: transparent; color: var(--wa); border-color: var(--wa); }
+    .btn-warn:hover { background: rgba(250,179,135,.1); }
+
+    .conflict-banner {
+      background: rgba(250,179,135,.12); border: 1px solid rgba(250,179,135,.35);
+      border-radius: 8px; padding: 10px 14px; margin-bottom: 12px;
+      font-size: 12px; color: var(--wa); display: flex; align-items: center; gap: 8px;
+    }
+
+    /* backup settings in win */
+    .bk-section { background: var(--sf); border: 1px solid var(--bd); border-radius: 8px; padding: 14px 16px; margin-bottom: 10px; }
+    .bk-section h4 { font-size: 11px; font-weight: 600; color: var(--ac); text-transform: uppercase; letter-spacing: .05em; margin: 0 0 10px; }
+    .bk-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 12px; }
+    .bk-row:last-child { margin-bottom: 0; }
+    .bk-row label { color: var(--mt); }
+    .bk-row input[type=text], .bk-row select, .bk-row input[type=number] {
+      background: var(--sf2); border: 1px solid var(--bd); border-radius: 6px;
+      padding: 4px 8px; color: var(--tx); font: inherit; font-size: 11px;
+      outline: none; min-width: 120px;
+    }
+    .bk-row input:focus, .bk-row select:focus { border-color: var(--ac); }
+    .bk-hist-item { font-size: 11px; color: var(--mt); padding: 5px 0; border-bottom: 1px solid rgba(68,68,106,.3); }
+    .bk-hist-item:last-child { border-bottom: none; }
+    .bk-hist-item .ok { color: var(--ok); }
+    .bk-hist-item .wa { color: var(--wa); }
+    .bk-hist-item .er { color: var(--er); }
+
+    /* ── VIEW TOGGLE BTN ── */
+    .view-btn {
+      background: transparent; border: none; cursor: pointer;
+      color: var(--mt); font-size: 15px;
+      width: 28px; height: 24px; border-radius: 5px;
+      display: flex; align-items: center; justify-content: center;
+      transition: .15s;
+    }
+    .view-btn:hover  { color: var(--tx); background: rgba(255,255,255,.07); }
+    .view-btn.active { color: var(--ac); background: rgba(203,166,247,.15); }
+
+    /* ── CARD VIEW ── */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 12px;
+    }
+    .repo-card {
+      background: var(--sf); border: 1px solid var(--bd);
+      border-radius: var(--r); padding: 14px 16px;
+      cursor: pointer; transition: border-color .15s, box-shadow .15s;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .repo-card:hover { border-color: var(--ac); box-shadow: 0 0 0 1px rgba(203,166,247,.2); }
+    .repo-card-top  { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .repo-card-name { font-size: 13px; font-weight: 700; color: var(--tx); }
+    .repo-card-path { font-size: 10px; color: var(--mt); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
+    .repo-card-mid  { display: flex; gap: 5px; flex-wrap: wrap; }
+    .repo-card-stats {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      background: var(--sf2); border-radius: 8px; overflow: hidden;
+    }
+    .repo-stat { padding: 8px 0; text-align: center; border-right: 1px solid var(--bd); }
+    .repo-stat:last-child { border-right: none; }
+    .repo-stat-n { font-size: 16px; font-weight: 700; color: var(--tx); }
+    .repo-stat-l { font-size: 9px; color: var(--mt); text-transform: uppercase; letter-spacing: .04em; margin-top: 1px; }
+    .repo-card-foot { display: flex; justify-content: space-between; align-items: center; padding-top: 4px; border-top: 1px solid rgba(68,68,106,.4); }
+
+    /* ── TREE VIEW ── */
+    .tree-group { margin-bottom: 6px; }
+    .tree-root {
+      display: flex; align-items: center; gap: 6px;
+      padding: 7px 10px;
+      background: var(--sf2); border: 1px solid var(--bd);
+      border-radius: 8px; margin-bottom: 2px;
+      font-size: 12px; font-weight: 600; color: var(--tx);
+    }
+    .tree-root-label { font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+    .tree-row {
+      display: flex; align-items: center; gap: 5px;
+      padding: 6px 10px 6px 18px;
+      border-left: 2px solid var(--bd);
+      margin-left: 16px;
+      border-radius: 0 6px 6px 0;
+      cursor: pointer; transition: background .12s;
+      font-size: 12px;
+    }
+    .tree-row:hover { background: rgba(255,255,255,.04); }
+    .tree-row:last-child { border-radius: 0 6px 6px 0; }
+    .tree-connector { color: var(--mt); font-size: 11px; font-family: monospace; flex-shrink: 0; }
+    .tree-repo-icon { color: var(--ac); font-size: 11px; flex-shrink: 0; }
+    .tree-repo-name { font-weight: 600; color: var(--tx); }
+
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--bd); border-radius: 3px; }
+  </style>
+</head>
+<body x-data="app()" x-init="init()" x-cloak>
+
+<!-- ══ APP SHELL ══ -->
+<div id="app">
+
+  <!-- PAGE AREA -->
+  <div id="page-area">
+
+    <!-- ── DASHBOARD PAGE ── -->
+    <div x-show="page === 'dashboard'">
+      <p class="page-title">Dashboard</p>
+      <p class="page-sub">Overview of all your repositories</p>
+
+      <div class="stat-row">
+        <div class="stat-card"><div class="stat-num" x-text="repos.length"></div><div class="stat-lbl">Total Repos</div></div>
+        <div class="stat-card"><div class="stat-num" x-text="repos.filter(r=>r.dirty).length"></div><div class="stat-lbl">Dirty</div></div>
+        <div class="stat-card"><div class="stat-num" x-text="repos.filter(r=>r.ahead>0).length"></div><div class="stat-lbl">Ahead of Remote</div></div>
+        <div class="stat-card"><div class="stat-num" x-text="repos.filter(r=>r.backup.enabled).length"></div><div class="stat-lbl">Auto-backup On</div></div>
+        <div class="stat-card"><div class="stat-num" x-text="repos.filter(r=>r.backup.status==='conflict').length"></div><div class="stat-lbl">Conflicts</div></div>
+      </div>
+
+      <!-- dirty / conflict quick-cards -->
+      <template x-if="repos.filter(r=>r.backup.status==='conflict').length">
+        <div style="margin-bottom:14px">
+          <div style="font-size:12px;font-weight:600;color:var(--wa);margin-bottom:8px">⚠ Backup Conflicts — need manual review</div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <template x-for="r in repos.filter(r=>r.backup.status==='conflict')" :key="r.id">
+              <div @click="openRepoWin(r)" style="background:rgba(250,179,135,.1);border:1px solid rgba(250,179,135,.3);border-radius:8px;padding:10px 14px;cursor:pointer;min-width:200px">
+                <div style="font-weight:600;font-size:12px" x-text="r.name"></div>
+                <div style="font-size:11px;color:var(--wa);margin-top:2px">⇄ pushed to <span x-text="'backup/'+r.backup.conflictBranch"></span></div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Repository</th>
+              <th>Branch</th>
+              <th>Status</th>
+              <th>Ahead/Behind</th>
+              <th>Backup</th>
+              <th>Last Commit</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="r in repos" :key="r.id">
+              <tr>
+                <td>
+                  <div style="font-weight:600;font-size:12px" x-text="r.name"></div>
+                  <div class="mono" x-text="r.path"></div>
+                </td>
+                <td><span class="tag bl" x-text="r.branch"></span></td>
+                <td>
+                  <span x-show="r.dirty" class="dirty-dot" style="margin-right:5px"></span>
+                  <span x-text="r.dirty ? 'Dirty' : 'Clean'" :style="r.dirty ? 'color:var(--wa)' : 'color:var(--ok)'"></span>
+                </td>
+                <td>
+                  <span x-show="r.ahead" x-text="'↑'+r.ahead" style="color:var(--ok);margin-right:4px"></span>
+                  <span x-show="r.behind" x-text="'↓'+r.behind" style="color:var(--er)"></span>
+                  <span x-show="!r.ahead && !r.behind" style="color:var(--mt)">—</span>
+                </td>
+                <td>
+                  <span class="bk-dot" :class="bkDotClass(r)" style="margin-right:6px"></span>
+                  <span class="tag" :class="bkTagClass(r)" x-text="bkLabel(r)"></span>
+                </td>
+                <td class="mono" x-text="r.lastCommit"></td>
+                <td>
+                  <button class="icon-btn" @click="openRepoWin(r)" title="Open repo">↗</button>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── REPOS PAGE ── -->
+    <div x-show="page === 'repos'">
+      <p class="page-title">Repositories</p>
+      <p class="page-sub" x-text="repos.length + ' repos found in scan paths'"></p>
+
+      <div class="toolbar">
+        <input class="search-box" placeholder="🔍  Search name or path…" x-model="repoQ">
+        <button class="filt-btn" :class="repoFilt==='all'   && 'active'" @click="repoFilt='all'">All</button>
+        <button class="filt-btn" :class="repoFilt==='dirty' && 'active'" @click="repoFilt='dirty'">Dirty</button>
+        <button class="filt-btn" :class="repoFilt==='bkon'  && 'active'" @click="repoFilt='bkon'">Backup On</button>
+        <button class="filt-btn" :class="repoFilt==='conf'  && 'active'" @click="repoFilt='conf'">Conflicts</button>
+        <button class="btn btn-ghost" @click="scanRepos()">↺ Rescan</button>
+        <span style="flex:1"></span>
+        <!-- view switcher -->
+        <div style="display:flex;gap:2px;background:var(--sf2);border:1px solid var(--bd);border-radius:8px;padding:3px">
+          <button class="view-btn" :class="repoView==='list' && 'active'" @click="repoView='list'" title="List view">☰</button>
+          <button class="view-btn" :class="repoView==='card' && 'active'" @click="repoView='card'" title="Card view">⊞</button>
+          <button class="view-btn" :class="repoView==='tree' && 'active'" @click="repoView='tree'" title="Tree view">⌥</button>
+        </div>
+      </div>
+
+      <!-- LIST VIEW -->
+      <div x-show="repoView === 'list'" class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Repository</th><th>Branch</th><th>Modified</th>
+              <th>Staged</th><th>Untracked</th><th>Ahead</th>
+              <th>Backup</th><th>Last Backup</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="r in filteredRepos()" :key="r.id">
+              <tr>
+                <td>
+                  <div style="font-weight:600;font-size:12px" x-text="r.name"></div>
+                  <div class="mono" x-text="r.path"></div>
+                </td>
+                <td><span class="tag bl" x-text="r.branch"></span></td>
+                <td x-text="r.modified"  :style="r.modified  ? 'color:var(--wa)' : ''"></td>
+                <td x-text="r.staged"    :style="r.staged    ? 'color:var(--ok)' : ''"></td>
+                <td x-text="r.untracked"></td>
+                <td x-text="r.ahead || '—'" :style="r.ahead ? 'color:var(--ok)' : 'color:var(--mt)'"></td>
+                <td>
+                  <span class="bk-dot" :class="bkDotClass(r)" style="margin-right:6px"></span>
+                  <span class="tag" :class="bkTagClass(r)" x-text="bkLabel(r)"></span>
+                </td>
+                <td class="mono" x-text="r.backup.lastRun || '—'"></td>
+                <td><button class="icon-btn" @click="openRepoWin(r)">↗</button></td>
+              </tr>
+            </template>
+            <template x-if="filteredRepos().length === 0">
+              <tr><td colspan="9" style="text-align:center;color:var(--mt);padding:30px">No repos match filter</td></tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- CARD VIEW -->
+      <div x-show="repoView === 'card'" class="card-grid">
+        <template x-for="r in filteredRepos()" :key="r.id">
+          <div class="repo-card" @click="openRepoWin(r)">
+            <div class="repo-card-top">
+              <div>
+                <div class="repo-card-name" x-text="r.name"></div>
+                <div class="repo-card-path mono" x-text="r.path"></div>
+              </div>
+              <span class="bk-dot" :class="bkDotClass(r)" style="flex-shrink:0;margin-top:3px"></span>
+            </div>
+            <div class="repo-card-mid">
+              <span class="tag bl" x-text="'⎇ ' + r.branch"></span>
+              <span x-show="r.dirty"  class="tag wa">● dirty</span>
+              <span x-show="!r.dirty" class="tag ok">✓ clean</span>
+              <span x-show="r.backup.status==='conflict'" class="tag wa">⚠ conflict</span>
+            </div>
+            <div class="repo-card-stats">
+              <div class="repo-stat">
+                <div class="repo-stat-n" x-text="r.modified"  :style="r.modified  ? 'color:var(--wa)' : ''"></div>
+                <div class="repo-stat-l">modified</div>
+              </div>
+              <div class="repo-stat">
+                <div class="repo-stat-n" x-text="r.staged"    :style="r.staged    ? 'color:var(--ok)' : ''"></div>
+                <div class="repo-stat-l">staged</div>
+              </div>
+              <div class="repo-stat">
+                <div class="repo-stat-n" x-text="r.untracked"></div>
+                <div class="repo-stat-l">untracked</div>
+              </div>
+              <div class="repo-stat">
+                <div class="repo-stat-n" x-text="r.ahead ? '↑'+r.ahead : '—'" :style="r.ahead ? 'color:var(--ok)' : ''"></div>
+                <div class="repo-stat-l">ahead</div>
+              </div>
+            </div>
+            <div class="repo-card-foot">
+              <span style="color:var(--mt);font-size:11px">backup: <span class="tag" :class="bkTagClass(r)" x-text="bkLabel(r)" style="font-size:10px"></span></span>
+              <span class="mono" x-text="r.backup.lastRun || '—'" style="color:var(--mt);font-size:10px"></span>
+            </div>
+          </div>
+        </template>
+        <template x-if="filteredRepos().length === 0">
+          <div style="color:var(--mt);font-size:13px;padding:30px 0">No repos match filter</div>
+        </template>
+      </div>
+
+      <!-- TREE VIEW -->
+      <div x-show="repoView === 'tree'">
+        <template x-for="group in treeGroups()" :key="group.root">
+          <div class="tree-group">
+            <div class="tree-root">
+              <span class="tree-icon">📂</span>
+              <span class="tree-root-label" x-text="group.root"></span>
+              <span style="color:var(--mt);font-size:11px;margin-left:6px" x-text="'(' + group.repos.length + ')'"></span>
+            </div>
+            <template x-for="r in group.repos" :key="r.id">
+              <div class="tree-row" @click="openRepoWin(r)">
+                <span class="tree-indent"></span>
+                <span class="tree-connector">└─</span>
+                <span class="tree-repo-icon">⎇</span>
+                <span class="tree-repo-name" x-text="r.name"></span>
+                <span class="tag bl" x-text="r.branch" style="font-size:10px;margin-left:6px"></span>
+                <span x-show="r.dirty"  class="tag wa" style="font-size:10px;margin-left:4px">dirty</span>
+                <span x-show="!r.dirty" class="tag ok" style="font-size:10px;margin-left:4px">clean</span>
+                <span style="flex:1"></span>
+                <span class="bk-dot" :class="bkDotClass(r)" style="margin-right:5px"></span>
+                <span class="tag" :class="bkTagClass(r)" x-text="bkLabel(r)" style="font-size:10px;margin-right:8px"></span>
+                <span class="mono" x-text="r.lastCommit" style="color:var(--mt);font-size:10px;margin-right:8px"></span>
+                <button class="icon-btn" style="font-size:12px" @click.stop="openRepoWin(r)">↗</button>
+              </div>
+            </template>
+          </div>
+        </template>
+        <template x-if="filteredRepos().length === 0">
+          <div style="color:var(--mt);font-size:13px;padding:30px 0">No repos match filter</div>
+        </template>
+      </div>
+
+    </div>
+
+    <!-- ── SETTINGS PAGE ── -->
+    <div x-show="page === 'settings'">
+      <p class="page-title">Settings</p>
+      <p class="page-sub">Global GitScout configuration</p>
+
+      <div class="settings-grid">
+        <div class="settings-card">
+          <h3>📂 Scan Paths</h3>
+          <div style="font-size:12px;color:var(--mt);margin-bottom:10px">Directories to recursively scan for git repos</div>
+          <template x-for="(p,i) in settings.scanPaths" :key="i">
+            <div class="form-row">
+              <span style="font-size:12px;font-family:'JetBrains Mono',monospace" x-text="p"></span>
+              <button class="icon-btn" @click="settings.scanPaths.splice(i,1)">✕</button>
+            </div>
+          </template>
+          <button class="btn btn-ghost" style="margin-top:6px;width:100%" @click="settings.scanPaths.push('/home/user/new-path')">+ Add path</button>
+        </div>
+
+        <div class="settings-card">
+          <h3>⚡ Backup Defaults</h3>
+          <div class="bk-row">
+            <label>Default schedule</label>
+            <select x-model="settings.defaultSchedule">
+              <option>Every 1h</option><option>Every 3h</option><option>Every 6h</option><option>Every 12h</option><option>Daily 03:00</option>
+            </select>
+          </div>
+          <div class="bk-row">
+            <label>Commit message template</label>
+            <input type="text" x-model="settings.defaultCommitMsg">
+          </div>
+          <div class="bk-row">
+            <label>Skip if working tree clean</label>
+            <label class="toggle"><input type="checkbox" x-model="settings.skipIfClean"><span class="slider"></span></label>
+          </div>
+          <div class="bk-row">
+            <label>Conflict branch prefix</label>
+            <input type="text" x-model="settings.conflictPrefix" style="min-width:100px">
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <h3>🔔 Notifications</h3>
+          <div class="bk-row">
+            <label>Desktop notification on success</label>
+            <label class="toggle"><input type="checkbox" x-model="settings.notifySuccess"><span class="slider"></span></label>
+          </div>
+          <div class="bk-row">
+            <label>Notify on conflict / failure</label>
+            <label class="toggle"><input type="checkbox" x-model="settings.notifyFail"><span class="slider"></span></label>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <h3>📊 Backup Summary</h3>
+          <div class="bk-row"><label>Repos with backup on</label><strong x-text="repos.filter(r=>r.backup.enabled).length"></strong></div>
+          <div class="bk-row"><label>Last full run</label><span style="color:var(--mt)">Today 06:00</span></div>
+          <div class="bk-row"><label>Total backups today</label><strong>12</strong></div>
+          <div class="bk-row"><label>Conflicts pending review</label>
+            <strong x-text="repos.filter(r=>r.backup.status==='conflict').length" style="color:var(--wa)"></strong>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /page-area -->
+
+  <!-- ══ WINDOW LAYER ══ -->
+  <div id="win-layer">
+    <template x-for="win in windows" :key="win.id">
+      <div class="win"
+           :style="`left:${win.x}px;top:${win.y}px;width:${win.w}px;height:${win.h}px;z-index:${win.z}`"
+           @mousedown="focusWin(win.id)">
+
+        <!-- title bar -->
+        <div class="win-bar" @mousedown.stop="startDrag($event, win)">
+          <div class="win-controls">
+            <button class="win-btn win-close" @click.stop="closeWin(win.id)"></button>
+            <button class="win-btn win-min"   @click.stop=""></button>
+            <button class="win-btn win-max"   @click.stop="maximizeWin(win)"></button>
+          </div>
+
+          <!-- repo window bar: name + branch pill + status pills + quick actions -->
+          <template x-if="win.type === 'repo' && win.repo">
+            <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:0;margin-left:10px">
+              <span style="font-size:12px;font-weight:600;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px" x-text="win.repo.name"></span>
+              <span class="tag bl" style="font-size:10px;flex-shrink:0" x-text="'⎇ ' + win.repo.branch"></span>
+              <span x-show="win.repo.dirty"  class="tag wa" style="font-size:10px;flex-shrink:0">● dirty</span>
+              <span x-show="!win.repo.dirty" class="tag ok" style="font-size:10px;flex-shrink:0">✓ clean</span>
+              <span x-show="win.repo.ahead"  class="tag ok" style="font-size:10px;flex-shrink:0" x-text="'↑'+win.repo.ahead"></span>
+              <span x-show="win.repo.behind" class="tag er" style="font-size:10px;flex-shrink:0" x-text="'↓'+win.repo.behind"></span>
+              <span style="flex:1"></span>
+              <button class="icon-btn" style="font-size:11px;padding:2px 8px;border:1px solid var(--bd);border-radius:6px;color:var(--tx)" @click.stop="backupNow(win.repo)">▶ Backup</button>
+              <button class="icon-btn" style="font-size:11px;padding:2px 8px;border:1px solid var(--bd);border-radius:6px;color:var(--tx)" @click.stop="openBkWin(win.repo)">⚙</button>
+            </div>
+          </template>
+
+          <!-- backup settings bar: back + name + tab switcher + status -->
+          <template x-if="win.type === 'backup' && win.repo">
+            <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;margin-left:10px">
+              <button class="icon-btn" style="font-size:11px;padding:2px 8px;border:1px solid var(--bd);border-radius:6px;color:var(--tx);flex-shrink:0"
+                      @click.stop="win.type='repo'">← Back</button>
+              <span style="font-size:12px;font-weight:600;color:var(--tx);white-space:nowrap;flex-shrink:0" x-text="win.repo.name"></span>
+              <div style="display:flex;gap:2px;background:var(--sf3);border-radius:7px;padding:2px">
+                <button class="win-tab" :class="(win.bkTab||'config')==='config'   && 'active'" @click.stop="win.bkTab='config'">Config</button>
+                <button class="win-tab" :class="(win.bkTab||'config')==='schedule' && 'active'" @click.stop="win.bkTab='schedule'">Schedule</button>
+                <button class="win-tab" :class="(win.bkTab||'config')==='history'  && 'active'" @click.stop="win.bkTab='history'">History</button>
+              </div>
+              <span style="flex:1"></span>
+              <span class="bk-dot" :class="bkDotClass(win.repo)" style="margin-right:4px"></span>
+              <span class="tag" :class="bkTagClass(win.repo)" style="font-size:10px" x-text="bkLabel(win.repo)"></span>
+            </div>
+          </template>
+        </div>
+
+        <!-- REPO DETAIL -->
+        <div class="win-body" x-show="win.type === 'repo'">
+          <template x-if="win.repo">
+            <div>
+              <template x-if="win.repo.backup.status === 'conflict'">
+                <div class="conflict-banner" style="margin-bottom:12px">
+                  ⚠ Conflict — pushed to <strong x-text="'backup/' + win.repo.backup.conflictBranch" style="margin:0 4px"></strong>. Review manually.
+                </div>
+              </template>
+
+              <div class="detail-grid">
+                <div class="detail-cell">
+                  <div class="detail-cell-lbl">Branch</div>
+                  <div class="detail-cell-val"><span class="tag bl" x-text="win.repo.branch"></span></div>
+                </div>
+                <div class="detail-cell">
+                  <div class="detail-cell-lbl">Status</div>
+                  <div class="detail-cell-val" x-text="win.repo.dirty ? 'Dirty' : 'Clean'" :style="win.repo.dirty ? 'color:var(--wa)' : 'color:var(--ok)'"></div>
+                </div>
+                <div class="detail-cell">
+                  <div class="detail-cell-lbl">Modified / Staged / Untracked</div>
+                  <div class="detail-cell-val mono" x-text="`${win.repo.modified} / ${win.repo.staged} / ${win.repo.untracked}`"></div>
+                </div>
+                <div class="detail-cell">
+                  <div class="detail-cell-lbl">Ahead / Behind</div>
+                  <div class="detail-cell-val mono" x-text="`↑${win.repo.ahead}  ↓${win.repo.behind}`"></div>
+                </div>
+                <div class="detail-cell">
+                  <div class="detail-cell-lbl">Last Commit</div>
+                  <div class="detail-cell-val mono" x-text="win.repo.lastCommit"></div>
+                </div>
+                <div class="detail-cell">
+                  <div class="detail-cell-lbl">Backup</div>
+                  <div class="detail-cell-val">
+                    <span class="bk-dot" :class="bkDotClass(win.repo)" style="margin-right:6px"></span>
+                    <span class="tag" :class="bkTagClass(win.repo)" x-text="bkLabel(win.repo)"></span>
+                  </div>
+                </div>
+              </div>
+
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+                <button class="btn btn-ghost">⎇ Branches</button>
+                <button class="btn btn-ghost">📋 Log</button>
+                <button class="btn btn-ghost">🔀 Diff</button>
+              </div>
+
+              <!-- recent commits stub -->
+              <div style="font-size:11px;font-weight:600;color:var(--mt);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Recent Commits</div>
+              <div class="tbl-wrap">
+                <table>
+                  <thead><tr><th>Hash</th><th>Message</th><th>Author</th><th>Date</th></tr></thead>
+                  <tbody>
+                    <template x-for="c in win.repo.commits" :key="c.hash">
+                      <tr>
+                        <td class="mono" x-text="c.hash"></td>
+                        <td x-text="c.msg"></td>
+                        <td x-text="c.author"></td>
+                        <td class="mono" x-text="c.date"></td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <!-- BACKUP SETTINGS (tabbed) -->
+        <div class="win-body" x-show="win.type === 'backup'">
+          <template x-if="win.repo">
+            <div>
+
+              <!-- TAB: Config -->
+              <div x-show="(win.bkTab||'config') === 'config'">
+                <div class="bk-section">
+                  <h4>Enable</h4>
+                  <div class="bk-row">
+                    <label>Auto-backup this repo</label>
+                    <label class="toggle"><input type="checkbox" x-model="win.repo.backup.enabled"><span class="slider"></span></label>
+                  </div>
+                </div>
+                <div class="bk-section">
+                  <h4>Commit</h4>
+                  <div class="bk-row">
+                    <label>Message template</label>
+                    <input type="text" x-model="win.repo.backup.commitMsg">
+                  </div>
+                  <div class="bk-row">
+                    <label>Preview</label>
+                    <span style="font-size:11px;font-family:'JetBrains Mono',monospace;color:var(--mt)"
+                          x-text="win.repo.backup.commitMsg.replace('{timestamp}','2026-11-28 09:00').replace('{branch}',win.repo.branch)"></span>
+                  </div>
+                  <div class="bk-row">
+                    <label>Stage all (git add -A)</label>
+                    <label class="toggle"><input type="checkbox" x-model="win.repo.backup.addAll"><span class="slider"></span></label>
+                  </div>
+                  <div class="bk-row">
+                    <label>Skip if clean</label>
+                    <label class="toggle"><input type="checkbox" x-model="win.repo.backup.skipClean"><span class="slider"></span></label>
+                  </div>
+                </div>
+                <div class="bk-section">
+                  <h4>Remote & Conflict</h4>
+                  <div class="bk-row">
+                    <label>Remote</label>
+                    <select x-model="win.repo.backup.remote"><option>origin</option><option>upstream</option></select>
+                  </div>
+                  <div class="bk-row">
+                    <label>Push to</label>
+                    <select x-model="win.repo.backup.branchMode">
+                      <option value="active">Active branch</option>
+                      <option value="fixed">Fixed branch</option>
+                    </select>
+                  </div>
+                  <div class="bk-row">
+                    <label>Conflict branch prefix</label>
+                    <input type="text" x-model="win.repo.backup.conflictPrefix" style="width:110px">
+                  </div>
+                </div>
+                <div style="display:flex;gap:8px;margin-top:4px">
+                  <button class="btn btn-primary" @click="saveBackupSettings(win.repo)">Save</button>
+                  <button class="btn btn-warn"    @click="backupNow(win.repo)">▶ Backup Now</button>
+                </div>
+              </div>
+
+              <!-- TAB: Schedule -->
+              <div x-show="(win.bkTab||'config') === 'schedule'">
+                <div class="bk-section">
+                  <h4>Schedule Type</h4>
+                  <div class="bk-row">
+                    <label>Type</label>
+                    <select x-model="win.repo.backup.schedType">
+                      <option value="interval">Every N hours</option>
+                      <option value="fixed">Fixed time (daily)</option>
+                    </select>
+                  </div>
+                  <div class="bk-row" x-show="win.repo.backup.schedType === 'interval'">
+                    <label>Interval (hours)</label>
+                    <input type="number" x-model="win.repo.backup.intervalHours" min="1" max="24" style="width:70px">
+                  </div>
+                  <div class="bk-row" x-show="win.repo.backup.schedType === 'fixed'">
+                    <label>Time (HH:MM)</label>
+                    <input type="text" x-model="win.repo.backup.fixedTime" placeholder="03:00" style="width:80px">
+                  </div>
+                </div>
+                <div class="bk-section">
+                  <h4>Next Run</h4>
+                  <div style="font-size:12px;color:var(--mt)">
+                    <span x-show="win.repo.backup.schedType === 'interval'">
+                      Every <strong x-text="win.repo.backup.intervalHours"></strong>h — next run ~<strong>12:00</strong>
+                    </span>
+                    <span x-show="win.repo.backup.schedType === 'fixed'">
+                      Daily at <strong x-text="win.repo.backup.fixedTime"></strong>
+                    </span>
+                  </div>
+                </div>
+                <div style="display:flex;gap:8px;margin-top:4px">
+                  <button class="btn btn-primary" @click="saveBackupSettings(win.repo)">Save</button>
+                </div>
+              </div>
+
+              <!-- TAB: History -->
+              <div x-show="(win.bkTab||'config') === 'history'">
+                <div class="bk-section">
+                  <h4>Backup History</h4>
+                  <template x-if="win.repo.backup.history.length === 0">
+                    <div style="font-size:12px;color:var(--mt);padding:8px 0">No history yet.</div>
+                  </template>
+                  <template x-for="h in win.repo.backup.history" :key="h.ts">
+                    <div class="bk-hist-item">
+                      <span :class="h.ok ? 'ok' : (h.conflict ? 'wa' : 'er')" x-text="h.ok ? '✓' : (h.conflict ? '⚠' : '✗')"></span>
+                      <span style="margin:0 8px;font-family:'JetBrains Mono',monospace" x-text="h.ts"></span>
+                      <span x-text="h.msg"></span>
+                    </div>
+                  </template>
+                </div>
+              </div>
+
+            </div>
+          </template>
+        </div>
+
+        <!-- resize handle -->
+        <div class="win-resize" @mousedown.stop="startResize($event, win)">◢</div>
+      </div>
+    </template>
+  </div><!-- /win-layer -->
+
+</div><!-- /app -->
+
+<!-- ══ DOCK ══ -->
+<div id="dock">
+  <button class="dock-btn" :class="page==='dashboard' && 'active'" @click="page='dashboard'">
+    🏠<span class="tooltip">Dashboard</span>
+  </button>
+  <button class="dock-btn" :class="page==='repos' && 'active'" @click="page='repos'">
+    📁<span class="tooltip">Repositories</span>
+  </button>
+  <div class="dock-sep"></div>
+  <button class="dock-btn" :class="page==='settings' && 'active'" @click="page='settings'">
+    ⚙️<span class="tooltip">Settings</span>
+  </button>
+</div>
+
+<script>
+function app() {
+  return {
+    page: 'dashboard',
+    repoQ: '',
+    repoFilt: 'all',
+    repoView: 'list',
+
+    settings: {
+      scanPaths: ['/home/adb/Projects', '/home/adb/Work'],
+      defaultSchedule: 'Every 6h',
+      defaultCommitMsg: 'auto-backup: {timestamp}',
+      skipIfClean: true,
+      conflictPrefix: 'backup',
+      notifySuccess: false,
+      notifyFail: true,
+    },
+
+    repos: [
+      {
+        id: 1, name: 'git-gui', path: '~/Projects/Personal/git-gui',
+        branch: 'main', dirty: true, modified: 3, staged: 1, untracked: 2, ahead: 0, behind: 0,
+        lastCommit: 'a1b2c3d',
+        backup: { enabled: true, status: 'ok', lastRun: '06:00', schedType: 'interval', intervalHours: 6,
+          fixedTime: '03:00', commitMsg: 'auto-backup: {timestamp}', addAll: true, skipClean: true,
+          remote: 'origin', branchMode: 'active', conflictPrefix: 'backup', conflictBranch: '',
+          history: [
+            { ts: '2026-11-28 06:00', ok: true,  conflict: false, msg: 'Pushed to origin/main' },
+            { ts: '2026-11-28 00:00', ok: true,  conflict: false, msg: 'Pushed to origin/main' },
+            { ts: '2026-11-27 18:00', ok: false, conflict: true,  msg: 'Conflict → backup/2026-11-27-1800' },
+          ]
+        },
+        commits: [
+          { hash: 'a1b2c3d', msg: 'feat: add backup window UI', author: 'adb', date: '2026-11-28' },
+          { hash: 'e4f5a6b', msg: 'fix: dock icon alignment',   author: 'adb', date: '2026-11-27' },
+        ]
+      },
+      {
+        id: 2, name: 'portfolio', path: '~/Projects/Personal/portfolio',
+        branch: 'develop', dirty: false, modified: 0, staged: 0, untracked: 0, ahead: 2, behind: 0,
+        lastCommit: 'f7g8h9i',
+        backup: { enabled: true, status: 'conflict', lastRun: '03:00', schedType: 'fixed', intervalHours: 6,
+          fixedTime: '03:00', commitMsg: 'wip: {timestamp}', addAll: true, skipClean: true,
+          remote: 'origin', branchMode: 'active', conflictPrefix: 'backup', conflictBranch: '2026-11-28-0300',
+          history: [
+            { ts: '2026-11-28 03:00', ok: false, conflict: true,  msg: 'Conflict → backup/2026-11-28-0300' },
+            { ts: '2026-11-27 03:00', ok: true,  conflict: false, msg: 'Pushed to origin/develop' },
+          ]
+        },
+        commits: [
+          { hash: 'f7g8h9i', msg: 'chore: update deps', author: 'adb', date: '2026-11-27' },
+        ]
+      },
+      {
+        id: 3, name: 'bagipakai', path: '~/Projects/bagipakai',
+        branch: 'main', dirty: true, modified: 7, staged: 0, untracked: 3, ahead: 0, behind: 1,
+        lastCommit: 'j1k2l3m',
+        backup: { enabled: false, status: 'disabled', lastRun: '—', schedType: 'interval', intervalHours: 12,
+          fixedTime: '03:00', commitMsg: 'auto-backup: {timestamp}', addAll: true, skipClean: true,
+          remote: 'origin', branchMode: 'active', conflictPrefix: 'backup', conflictBranch: '',
+          history: []
+        },
+        commits: [
+          { hash: 'j1k2l3m', msg: 'feat: listing page v2', author: 'adb', date: '2026-11-26' },
+        ]
+      },
+      {
+        id: 4, name: 'pm3', path: '~/Work/pm3',
+        branch: 'feature/auth', dirty: false, modified: 0, staged: 0, untracked: 0, ahead: 0, behind: 0,
+        lastCommit: 'n4o5p6q',
+        backup: { enabled: true, status: 'ok', lastRun: '00:00', schedType: 'interval', intervalHours: 3,
+          fixedTime: '03:00', commitMsg: 'auto-backup: {timestamp}', addAll: true, skipClean: true,
+          remote: 'origin', branchMode: 'active', conflictPrefix: 'backup', conflictBranch: '',
+          history: [
+            { ts: '2026-11-28 00:00', ok: true, conflict: false, msg: 'Pushed to origin/feature-auth — skipped (clean)' },
+          ]
+        },
+        commits: [
+          { hash: 'n4o5p6q', msg: 'refactor: auth middleware', author: 'adb', date: '2026-11-25' },
+        ]
+      },
+    ],
+
+    windows: [],
+    winZTop: 200,
+    winCascade: 0,
+
+    // ── WINDOW MANAGEMENT ──
+    openRepoWin(repo) {
+      const off = 60 + (this.winCascade % 6) * 28;
+      this.winCascade++;
+      this.windows.push({
+        id: Date.now(), type: 'repo', title: repo.name,
+        repo, x: off, y: off, w: 620, h: 500, z: ++this.winZTop,
+      });
+    },
+
+    openBkWin(repo) {
+      // find the existing repo window for this repo and switch it to backup view
+      const existing = this.windows.find(w => w.repo && w.repo.id === repo.id);
+      if (existing) {
+        existing.type = 'backup';
+        existing.bkTab = 'config';
+        existing.z = ++this.winZTop;
+      } else {
+        // no repo window open — open standalone backup window
+        const off = 80 + (this.winCascade % 6) * 28;
+        this.winCascade++;
+        this.windows.push({
+          id: Date.now(), type: 'backup', bkTab: 'config',
+          repo, x: off, y: off, w: 520, h: 500, z: ++this.winZTop,
+        });
+      }
+    },
+
+    closeWin(id)   { this.windows = this.windows.filter(w => w.id !== id); },
+    focusWin(id)   { const w = this.windows.find(w => w.id === id); if(w) w.z = ++this.winZTop; },
+    maximizeWin(w) { w.x = 0; w.y = 0; w.w = window.innerWidth; w.h = window.innerHeight - 72; },
+
+    startDrag(e, win) {
+      this.focusWin(win.id);
+      const ox = e.clientX - win.x, oy = e.clientY - win.y;
+      const onMove = ev => { win.x = ev.clientX - ox; win.y = ev.clientY - oy; };
+      const onUp   = ()  => { document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); };
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup',   onUp);
+    },
+
+    startResize(e, win) {
+      e.preventDefault();
+      const ox = e.clientX - win.w, oy = e.clientY - win.h;
+      const onMove = ev => { win.w = Math.max(360, ev.clientX - ox); win.h = Math.max(220, ev.clientY - oy); };
+      const onUp   = ()  => { document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); };
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup',   onUp);
+    },
+
+    // ── REPO HELPERS ──
+    filteredRepos() {
+      const q = this.repoQ.toLowerCase();
+      return this.repos.filter(r => {
+        const mq = !q || r.name.toLowerCase().includes(q) || r.path.toLowerCase().includes(q);
+        const mf = this.repoFilt === 'all'   ? true
+                 : this.repoFilt === 'dirty' ? r.dirty
+                 : this.repoFilt === 'bkon'  ? r.backup.enabled
+                 : this.repoFilt === 'conf'  ? r.backup.status === 'conflict' : true;
+        return mq && mf;
+      });
+    },
+
+    bkDotClass(r) {
+      if (!r.backup.enabled) return 'bk-off';
+      return { ok:'bk-ok', conflict:'bk-wa', failed:'bk-er' }[r.backup.status] || 'bk-pend';
+    },
+    bkTagClass(r) {
+      if (!r.backup.enabled) return 'dm';
+      return { ok:'ok', conflict:'wa', failed:'er' }[r.backup.status] || 'dm';
+    },
+    bkLabel(r) {
+      if (!r.backup.enabled) return 'Disabled';
+      return { ok:'OK', conflict:'Conflict', failed:'Failed', skipped:'Skipped', pending:'Pending' }[r.backup.status] || r.backup.status;
+    },
+
+    backupNow(repo) {
+      alert(`Backup Now: ${repo.name}\n\nflow: pull → commit → push\n(This is a wireframe — no actual git ops)`);
+    },
+
+    saveBackupSettings(repo) {
+      alert(`Settings saved for ${repo.name}`);
+    },
+
+    treeGroups() {
+      const repos = this.filteredRepos();
+      const map = {};
+      repos.forEach(r => {
+        // group by parent directory
+        const parts = r.path.replace('~/', '').split('/');
+        const root = parts.length > 1 ? '~/' + parts.slice(0, -1).join('/') : '~/';
+        if (!map[root]) map[root] = [];
+        map[root].push(r);
+      });
+      return Object.entries(map).map(([root, repos]) => ({ root, repos }));
+    },
+
+    scanRepos() {
+      alert('Rescanning directories… (wireframe)');
+    },
+
+    init() { /* page starts at dashboard, no auto window */ }
+  };
+}
+</script>
+</body>
+</html>

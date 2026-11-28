@@ -1,0 +1,22 @@
+name: griyagit
+arch: amd64
+platform: linux
+version: ${APP_VERSION}
+section: utils
+priority: optional
+maintainer: "you <you@example.com>"
+description: |
+  Griyagit — GUI desktop untuk manage & auto-backup git repositories lokal.
+vendor: Griyagit
+homepage: "https://example.com"
+license: MIT
+
+contents:
+  - src: build/bin/griyagit
+    dst: /usr/bin/griyagit
+    file_info:
+      mode: 0755
+
+depends:
+  - libgtk-3-0
+  - libwebkit2gtk-4.1-0

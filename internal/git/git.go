@@ -1,0 +1,114 @@
+// Package git menjalankan git CLI via os/exec dan parse hasilnya.
+// Butuh binary `git` tersedia di PATH.
+package git
+
+import (
+	"bytes"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+type Status struct {
+	Path      string `json:"path"`
+	Name      string `json:"name"`
+	Branch    string `json:"branch"`
+	Dirty     bool   `json:"dirty"`
+	Modified  int    `json:"modified"`
+	Staged    int    `json:"staged"`
+	Untracked int    `json:"untracked"`
+	Ahead     int    `json:"ahead"`
+	Behind    int    `json:"behind"`
+	LastCommit string `json:"lastCommit"`
+	Error     string `json:"error,omitempty"`
+}
+
+func run(dir string, args ...string) (string, error) {
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &out
+	err := cmd.Run()
+	return strings.TrimSpace(out.String()), err
+}
+
+// GetStatus mengembalikan status repo di path yang diberikan.
+func GetStatus(path string) Status {
+	s := Status{
+		Path: path,
+		Name: filepath.Base(path),
+	}
+
+	branch, err := run(path, "rev-parse", "--abbrev-ref", "HEAD")
+	if err != nil {
+		s.Error = "bukan repo git yang valid: " + err.Error()
+		return s
+	}
+	s.Branch = branch
+
+	// porcelain v1: XY path — hitung staged/modified/untracked
+	porcelain, err := run(path, "status", "--porcelain")
+	if err == nil && porcelain != "" {
+		for _, line := range strings.Split(porcelain, "\n") {
+			if len(line) < 2 {
+				continue
+			}
+			x, y := line[0], line[1]
+			switch {
+			case x == '?' && y == '?':
+				s.Untracked++
+			case x != ' ' && x != '?':
+				s.Staged++
+			case y != ' ':
+				s.Modified++
+			}
+		}
+	}
+	s.Dirty = s.Modified > 0 || s.Staged > 0 || s.Untracked > 0
+
+	// ahead/behind terhadap upstream (kalau ada)
+	aheadBehind, err := run(path, "rev-list", "--left-right", "--count", "HEAD...@{u}")
+	if err == nil {
+		parts := strings.Fields(aheadBehind)
+		if len(parts) == 2 {
+			s.Ahead, _ = strconv.Atoi(parts[0])
+			s.Behind, _ = strconv.Atoi(parts[1])
+		}
+	}
+
+	lastCommit, err := run(path, "log", "-1", "--format=%h %s (%cr)")
+	if err == nil {
+		s.LastCommit = lastCommit
+	}
+
+	return s
+}
+
+// Pull menjalankan `git pull`.
+func Pull(path string) (string, error) {
+	return run(path, "pull")
+}
+
+// CommitAndPush staging semua perubahan, commit dengan message, lalu push.
+// Kalau push gagal (kemungkinan conflict), caller bertanggung jawab
+// membuat branch backup baru dan push ke sana.
+func CommitAndPush(path, message, remote, branch string) (string, error) {
+	if out, err := run(path, "add", "-A"); err != nil {
+		return out, err
+	}
+	if out, err := run(path, "commit", "-m", message); err != nil {
+		// "nothing to commit" bukan error fatal
+		if strings.Contains(out, "nothing to commit") {
+			return out, nil
+		}
+		return out, err
+	}
+	return run(path, "push", remote, branch)
+}
+
+// PushToNewBranch push HEAD saat ini ke branch baru di remote (dipakai saat conflict).
+func PushToNewBranch(path, remote, newBranch string) (string, error) {
+	return run(path, "push", remote, "HEAD:refs/heads/"+newBranch)
+}
