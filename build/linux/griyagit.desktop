@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Griyagit
+Comment=GUI desktop untuk manage & auto-backup git repositories lokal
+Exec=griyagit
+Icon=griyagit
+Categories=Development;Utility;
+Terminal=false
