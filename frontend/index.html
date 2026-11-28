@@ -605,10 +605,10 @@
           <template x-for="(p,i) in settings.scanPaths" :key="i">
             <div class="form-row">
               <span style="font-size:12px;font-family:'JetBrains Mono',monospace" x-text="p"></span>
-              <button class="icon-btn" @click="settings.scanPaths.splice(i,1)">✕</button>
+              <button class="icon-btn" @click="removeScanPath(i)">✕</button>
             </div>
           </template>
-          <button class="btn btn-ghost" style="margin-top:6px;width:100%" @click="settings.scanPaths.push('/home/user/new-path')">+ Add path</button>
+          <button class="btn btn-ghost" style="margin-top:6px;width:100%" @click="addScanPath()">+ Add path</button>
         </div>
 
         <div class="settings-card">
@@ -1068,6 +1068,33 @@ function app() {
         console.error('SaveConfig gagal:', err);
         alert('Gagal simpan config: ' + err);
       }
+    },
+
+    async addScanPath() {
+      const p = window.prompt('Path folder untuk di-scan (absolute path):', '/home/' + (this.cfg && this.cfg.user || 'user') + '/');
+      if (!p || !p.trim()) return;
+      const clean = p.trim();
+      if (this.settings.scanPaths.includes(clean)) return;
+      this.settings.scanPaths.push(clean);
+      await this.saveScanPaths();
+    },
+
+    async removeScanPath(i) {
+      this.settings.scanPaths.splice(i, 1);
+      await this.saveScanPaths();
+    },
+
+    async saveScanPaths() {
+      if (!this.cfg) this.cfg = { scanPaths: [], defaults: {}, repos: {} };
+      this.cfg.scanPaths = [...this.settings.scanPaths];
+      try {
+        await window.go.main.App.SaveConfig(this.cfg);
+      } catch (err) {
+        console.error('SaveConfig (scanPaths) gagal:', err);
+        alert('Gagal simpan scan paths: ' + err);
+        return;
+      }
+      await this.scanRepos();
     },
 
     treeGroups() {
