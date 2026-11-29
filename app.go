@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -20,11 +21,12 @@ type App struct {
 	ctx       context.Context
 	cfg       config.Config
 	scheduler *backup.Scheduler
+	history   *backup.History
 }
 
 func NewApp() *App {
 	cfg, _ := config.Load()
-	return &App{cfg: cfg}
+	return &App{cfg: cfg, history: backup.NewHistory(backup.DefaultHistoryPath())}
 }
 
 func (a *App) startup(ctx context.Context) {
@@ -43,6 +45,16 @@ func (a *App) shutdown(ctx context.Context) {
 	}
 }
 
+// showWindow memunculkan window yang sedang di-minimize/tersembunyi. Dipanggil
+// saat user membuka app lagi padahal instance-nya sudah jalan (single instance).
+func (a *App) showWindow() {
+	if a.ctx == nil {
+		return
+	}
+	wailsruntime.WindowUnminimise(a.ctx)
+	wailsruntime.WindowShow(a.ctx)
+}
+
 // listScannedRepoPaths dipanggil scheduler tiap tick untuk tahu repo mana
 // saja yang ada (hasil scan ulang scanPaths yang dikonfigurasi).
 func (a *App) listScannedRepoPaths() []string {
@@ -57,10 +69,11 @@ func (a *App) listScannedRepoPaths() []string {
 // auto-backup. Hasilnya di-emit ke frontend lewat event, bukan return value,
 // karena ini jalan di goroutine background tanpa caller langsung dari UI.
 func (a *App) runScheduledBackup(path string) {
-	res, err := a.BackupNow(path)
+	res, err := a.runBackup(path)
 	if err != nil {
 		res.Message = err.Error()
 	}
+	a.recordHistory(path, "auto", res)
 	if a.ctx != nil {
 		wailsruntime.EventsEmit(a.ctx, "backup:auto-completed", map[string]interface{}{
 			"path":   path,
@@ -118,9 +131,90 @@ type BackupResult struct {
 	Timestamp      string `json:"timestamp"`
 }
 
-// BackupNow jalankan backup manual untuk satu repo: pull -> commit+push,
-// fallback ke branch baru kalau push ke branch aktif gagal (conflict).
+// BackupNow jalankan backup manual dari UI dan mencatatnya ke history ("manual").
 func (a *App) BackupNow(path string) (BackupResult, error) {
+	res, err := a.runBackup(path)
+	rec := res
+	if err != nil {
+		rec.Message = err.Error()
+	}
+	a.recordHistory(path, "manual", rec)
+	return res, err
+}
+
+// recordHistory menyimpan hasil backup ke history persisten.
+func (a *App) recordHistory(path, source string, res BackupResult) {
+	if a.history == nil {
+		return
+	}
+	a.history.Append(backup.HistoryEntry{
+		Path:           path,
+		Name:           filepath.Base(path),
+		Source:         source,
+		OK:             res.OK,
+		Skipped:        res.Skipped,
+		Conflict:       res.Conflict,
+		ConflictBranch: res.ConflictBranch,
+		Message:        res.Message,
+	})
+}
+
+// GetBackupHistory: satu halaman history backup, terbaru dulu.
+// source: "" (semua) | "auto" | "manual"; repoPath "" = semua repo.
+func (a *App) GetBackupHistory(offset, limit int, source, repoPath string) backup.HistoryPage {
+	if a.history == nil {
+		return backup.HistoryPage{Entries: []backup.HistoryEntry{}}
+	}
+	return a.history.List(offset, limit, source, repoPath)
+}
+
+// NextRunResult dibaca UI untuk teks "Next run" di tab Schedule.
+type NextRunResult struct {
+	Next    string `json:"next"` // RFC3339; kosong kalau tidak berlaku
+	Last    string `json:"last"` // auto-backup terakhir (RFC3339), kosong kalau belum pernah
+	Due     bool   `json:"due"`  // sudah jatuh tempo, jalan di pengecekan scheduler berikutnya
+	Enabled bool   `json:"enabled"`
+}
+
+// GetNextRun menghitung jadwal auto-backup berikutnya dari nilai form
+// (boleh belum disimpan), dengan aturan yang sama seperti scheduler.
+func (a *App) GetNextRun(path string, enabled bool, schedType string, intervalHours int, fixedTime string) NextRunResult {
+	res := NextRunResult{Enabled: enabled}
+	if a.scheduler == nil || !enabled {
+		return res
+	}
+	info := a.scheduler.NextRun(path, config.BackupConfig{
+		ScheduleType: schedType, IntervalHours: intervalHours, FixedTime: fixedTime,
+	}, time.Now())
+	res.Next = info.Next.Format(time.RFC3339)
+	res.Due = info.Due
+	if info.HasLast {
+		res.Last = info.Last.Format(time.RFC3339)
+	}
+	return res
+}
+
+// --- Read-only: dipakai tombol Branches / Log / Diff di Repo Detail window ---
+
+func (a *App) GetBranches(path string) ([]git.BranchInfo, error) {
+	return git.ListBranches(path)
+}
+
+func (a *App) GetCommitPage(path string, skip, limit int) (git.CommitPage, error) {
+	return git.ListCommits(path, skip, limit)
+}
+
+func (a *App) GetChangedFiles(path string) (git.ChangedFiles, error) {
+	return git.ListChangedFiles(path)
+}
+
+func (a *App) GetFileDiff(path, file string, staged bool) (git.FileDiff, error) {
+	return git.GetFileDiff(path, file, staged)
+}
+
+// runBackup: pull -> commit+push, fallback ke branch baru kalau push ke
+// branch aktif gagal (conflict). Dipanggil lewat BackupNow / scheduler.
+func (a *App) runBackup(path string) (BackupResult, error) {
 	now := time.Now().Format("2006-01-02 15:04")
 	rc, ok := a.cfg.Repos[path]
 	bc := a.cfg.Defaults

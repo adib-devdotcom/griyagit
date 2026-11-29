@@ -92,6 +92,51 @@ jadi setelah build jalankan `chown` ke user kamu.
   - Perlu window frameless/custom title bar supaya efek kaca konsisten.
   - Kontras teks harus tetap terbaca di atas wallpaper terang maupun gelap.
 - [ ] **Loading spinner** saat scan repo.
+- [x] **Dashboard: tampilkan log auto-backup, bukan seluruh daftar repo.**
+      *Selesai:* history disimpan di `~/.config/griyagit/backup_history.jsonl`
+      (maks 5000 entri, ditandai `auto`/`manual`); dashboard menampilkan 10
+      auto-backup terakhir, "Lihat semua" membuka window log berpaginasi
+      dengan filter Auto/Manual/Semua. Tab History di window Backup Settings
+      masih memakai data memori per sesi (belum dipindah ke history persisten).
+      Dashboard cukup menampilkan **10 auto-backup terakhir** (repo, waktu,
+      status OK/Skipped/Conflict/Failed, pesan). Tambah tombol **"Lihat
+      semua"** yang membuka **window baru** berisi seluruh log dengan
+      **pagination**.
+  - Prasyarat: history backup sekarang hanya ada di memori (`backupState`
+    di `index.html`) dan hilang saat app ditutup. Perlu disimpan persisten
+    dulu (mis. `~/.config/griyagit/backup_history.json` atau JSON-lines, dengan
+    batas ukuran/rotasi) + method Go baru untuk baca per halaman
+    (`ListBackupHistory(offset, limit)`). Lihat plan.md 5.2.
+  - Catat hasil dari scheduler (`runScheduledBackup`) **dan** backup manual,
+    beri penanda sumbernya (auto / manual) supaya dashboard bisa menyaring
+    hanya yang auto.
+  - Kartu statistik di atas tabel (Total Repos, Dirty, dst.) tetap dipertahankan.
+- [x] **Halaman Repositories, tree view ala folder (collapse/expand).**
+      *Selesai:* folder bersarang, default collapsed, tombol expand/collapse
+      semua, otomatis terbuka saat search/filter. State buka/tutup baru
+      tersimpan selama app terbuka (belum persisten antar sesi). Tiap
+      folder induk jadi satu baris folder yang bisa dibuka-tutup, dan di
+      dalamnya baru daftar repo. Default **collapsed**, tampilkan jumlah repo
+      di tiap folder, ingat state buka/tutup selama sesi (idealnya tersimpan).
+  - Sekarang `treeGroups()` hanya mengelompokkan per parent directory secara
+    datar. Perlu dibuat hierarki sungguhan (folder bersarang, mis.
+    `Projects/Personal/…`) dan tombol expand/collapse semua.
+  - Saat search/filter aktif, folder yang berisi hasil sebaiknya otomatis
+    terbuka.
+- [x] **Window detail repo: tombol Branches, Log, dan Diff belum berfungsi.**
+      *Selesai:* tab Overview/Branches/Log/Diff; Log berpaginasi 50 per muat,
+      Diff menampilkan file staged/unstaged/untracked dengan batas 200 KB.
+      Ketiga tombol di `index.html` belum punya handler, dan belum ada method
+      Go-nya. Yang perlu dibuat:
+  - **Branches** — daftar branch lokal dan remote, tandai yang aktif, ahead/behind
+    per branch (`git branch -a -vv`).
+  - **Log** — riwayat commit lengkap dengan pagination/scroll (sekarang hanya
+    5 commit terakhir lewat `GetRecentCommits`).
+  - **Diff** — perubahan working tree (staged dan unstaged), daftar file lalu
+    tampilan diff per file; batasi ukuran output agar file besar tidak
+    membekukan UI.
+  - Semua read-only (tidak mengubah repo) dan memakai `run()` yang sudah punya
+    timeout.
 
 ### Platform & distribusi
 

@@ -367,6 +367,66 @@
     .tree-connector { color: var(--mt); font-size: 11px; font-family: monospace; flex-shrink: 0; }
     .tree-repo-icon { color: var(--ac); font-size: 11px; flex-shrink: 0; }
     .tree-repo-name { font-weight: 600; color: var(--tx); }
+    .tree-folder-row {
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 10px; margin-bottom: 1px;
+      border-radius: 6px; cursor: pointer; user-select: none;
+      font-size: 12px; font-weight: 600; color: var(--tx);
+      transition: background .12s;
+    }
+    .tree-folder-row:hover { background: rgba(255,255,255,.05); }
+    .tree-caret { color: var(--mt); font-size: 10px; width: 10px; flex-shrink: 0; }
+    .tree-rail { border-left: 2px solid var(--bd); }
+
+    /* ── REPO DETAIL SUB-VIEWS (branches / log / diff) ── */
+    .sub-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .sub-title { font-size: 11px; font-weight: 600; color: var(--mt); text-transform: uppercase; letter-spacing: .05em; }
+    .sub-note { color: var(--mt); font-size: 12px; padding: 14px 0; }
+    .sub-err { color: var(--er); font-size: 12px; padding: 10px 0; white-space: pre-wrap; }
+    .diff-layout { display: flex; gap: 10px; min-height: 260px; }
+    .diff-files { width: 38%; min-width: 150px; max-height: 340px; overflow: auto; border: 1px solid var(--bd); border-radius: 8px; }
+    .diff-file { display: flex; align-items: center; gap: 6px; padding: 5px 8px; font-size: 11px; cursor: pointer; border-bottom: 1px solid rgba(68,68,106,.3); }
+    .diff-file:hover { background: rgba(255,255,255,.05); }
+    .diff-file.sel { background: rgba(255,255,255,.09); }
+    .diff-file-name { font-family: 'JetBrains Mono', monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; text-align: left; }
+    .diff-view { flex: 1; min-width: 0; max-height: 340px; overflow: auto; border: 1px solid var(--bd); border-radius: 8px; background: var(--sf2); font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+    .dl { white-space: pre; padding: 0 8px; min-height: 15px; line-height: 15px; }
+    .dl.add  { background: rgba(166,227,161,.12); color: var(--ok); }
+    .dl.del  { background: rgba(243,139,168,.12); color: var(--er); }
+    .dl.hunk { color: var(--ac); background: rgba(255,255,255,.04); }
+    .dl.meta { color: var(--mt); }
+    .pager { display: flex; align-items: center; gap: 8px; justify-content: flex-end; padding-top: 10px; font-size: 11px; color: var(--mt); }
+
+    /* ── TOASTS ── */
+    #toast-stack {
+      position: fixed; top: 16px; right: 16px; z-index: 99999;
+      display: flex; flex-direction: column; gap: 8px;
+      width: 340px; max-width: calc(100vw - 32px);
+      pointer-events: none;
+    }
+    .toast {
+      pointer-events: all;
+      display: flex; align-items: flex-start; gap: 10px;
+      background: var(--sf); border: 1px solid var(--bd); border-left: 3px solid var(--bl);
+      border-radius: 10px; padding: 10px 12px;
+      box-shadow: 0 12px 32px rgba(0,0,0,.5);
+      font-size: 12px; line-height: 1.45;
+      animation: toast-in .2s ease-out;
+    }
+    .toast.ok   { border-left-color: var(--ok); }
+    .toast.er   { border-left-color: var(--er); }
+    .toast.wa   { border-left-color: var(--wa); }
+    .toast.info { border-left-color: var(--bl); }
+    .toast-ico  { font-weight: 700; flex-shrink: 0; }
+    .toast.ok .toast-ico   { color: var(--ok); }
+    .toast.er .toast-ico   { color: var(--er); }
+    .toast.wa .toast-ico   { color: var(--wa); }
+    .toast.info .toast-ico { color: var(--bl); }
+    .toast-msg  { flex: 1; word-break: break-word; }
+    .toast-x    { background: transparent; border: none; color: var(--mt); cursor: pointer; font-size: 11px; padding: 0 2px; }
+    .toast-x:hover { color: var(--tx); }
+    @keyframes toast-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+    button:disabled { opacity: .55; cursor: wait; }
 
     /* scrollbar */
     ::-webkit-scrollbar { width: 6px; }
@@ -410,48 +470,29 @@
         </div>
       </template>
 
+      <div style="display:flex;align-items:center;justify-content:space-between;margin:4px 0 8px">
+        <div class="sub-title">Auto-backup terakhir <span x-text="'(' + dashLog.entries.length + ' dari ' + dashLog.total + ')'"></span></div>
+        <button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" @click="openHistoryWin()">Lihat semua →</button>
+      </div>
       <div class="tbl-wrap">
         <table>
           <thead>
-            <tr>
-              <th>Repository</th>
-              <th>Branch</th>
-              <th>Status</th>
-              <th>Ahead/Behind</th>
-              <th>Backup</th>
-              <th>Last Commit</th>
-              <th></th>
-            </tr>
+            <tr><th>Waktu</th><th>Repository</th><th>Hasil</th><th>Pesan</th></tr>
           </thead>
           <tbody>
-            <template x-for="r in repos" :key="r.id">
-              <tr>
-                <td>
-                  <div style="font-weight:600;font-size:12px" x-text="r.name"></div>
-                  <div class="mono" x-text="r.path"></div>
-                </td>
-                <td><span class="tag bl" x-text="r.branch"></span></td>
-                <td>
-                  <span x-show="r.dirty" class="dirty-dot" style="margin-right:5px"></span>
-                  <span x-text="r.dirty ? 'Dirty' : 'Clean'" :style="r.dirty ? 'color:var(--wa)' : 'color:var(--ok)'"></span>
-                </td>
-                <td>
-                  <span x-show="r.ahead" x-text="'↑'+r.ahead" style="color:var(--ok);margin-right:4px"></span>
-                  <span x-show="r.behind" x-text="'↓'+r.behind" style="color:var(--er)"></span>
-                  <span x-show="!r.ahead && !r.behind" style="color:var(--mt)">—</span>
-                </td>
-                <td>
-                  <span class="bk-dot" :class="bkDotClass(r)" style="margin-right:6px"></span>
-                  <span class="tag" :class="bkTagClass(r)" x-text="bkLabel(r)"></span>
-                </td>
-                <td class="mono" x-text="r.lastCommit"></td>
-                <td>
-                  <button class="icon-btn" @click="openRepoWin(r)" title="Open repo">↗</button>
-                </td>
+            <template x-for="(e,i) in dashLog.entries" :key="e.time + '|' + e.path + '|' + i">
+              <tr style="cursor:pointer" @click="openRepoByPath(e.path)">
+                <td class="mono" x-text="fmtTime(e.time)"></td>
+                <td><div style="font-weight:600;font-size:12px" x-text="e.name"></div></td>
+                <td><span class="tag" :class="histTagClass(e)" x-text="histLabel(e)"></span></td>
+                <td style="max-width:380px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" x-text="e.message" :title="e.message"></td>
               </tr>
             </template>
           </tbody>
         </table>
+        <template x-if="dashLog.entries.length === 0">
+          <div class="sub-note" style="padding:24px;text-align:center" x-text="dashLog.error || 'Belum ada log auto-backup. Log muncul setelah scheduler menjalankan backup.'"></div>
+        </template>
       </div>
     </div>
 
@@ -466,7 +507,7 @@
         <button class="filt-btn" :class="repoFilt==='dirty' && 'active'" @click="repoFilt='dirty'">Dirty</button>
         <button class="filt-btn" :class="repoFilt==='bkon'  && 'active'" @click="repoFilt='bkon'">Backup On</button>
         <button class="filt-btn" :class="repoFilt==='conf'  && 'active'" @click="repoFilt='conf'">Conflicts</button>
-        <button class="btn btn-ghost" @click="scanRepos()">↺ Rescan</button>
+        <button class="btn btn-ghost" @click="scanRepos(true)">↺ Rescan</button>
         <span style="flex:1"></span>
         <!-- view switcher -->
         <div style="display:flex;gap:2px;background:var(--sf2);border:1px solid var(--bd);border-radius:8px;padding:3px">
@@ -561,31 +602,43 @@
 
       <!-- TREE VIEW -->
       <div x-show="repoView === 'tree'">
-        <template x-for="group in treeGroups()" :key="group.root">
-          <div class="tree-group">
-            <div class="tree-root">
-              <span class="tree-icon">📂</span>
-              <span class="tree-root-label" x-text="group.root"></span>
-              <span style="color:var(--mt);font-size:11px;margin-left:6px" x-text="'(' + group.repos.length + ')'"></span>
-            </div>
-            <template x-for="r in group.repos" :key="r.id">
-              <div class="tree-row" @click="openRepoWin(r)">
-                <span class="tree-indent"></span>
-                <span class="tree-connector">└─</span>
-                <span class="tree-repo-icon">⎇</span>
-                <span class="tree-repo-name" x-text="r.name"></span>
-                <span class="tag bl" x-text="r.branch" style="font-size:10px;margin-left:6px"></span>
-                <span x-show="r.dirty"  class="tag wa" style="font-size:10px;margin-left:4px">dirty</span>
-                <span x-show="!r.dirty" class="tag ok" style="font-size:10px;margin-left:4px">clean</span>
-                <span style="flex:1"></span>
-                <span class="bk-dot" :class="bkDotClass(r)" style="margin-right:5px"></span>
-                <span class="tag" :class="bkTagClass(r)" x-text="bkLabel(r)" style="font-size:10px;margin-right:8px"></span>
-                <span class="mono" x-text="r.lastCommit" style="color:var(--mt);font-size:10px;margin-right:8px"></span>
-                <button class="icon-btn" style="font-size:12px" @click.stop="openRepoWin(r)">↗</button>
-              </div>
-            </template>
+        <div class="tree-group">
+          <div class="tree-root">
+            <span class="tree-icon">📂</span>
+            <span class="tree-root-label" x-text="treeData().root"></span>
+            <span style="color:var(--mt);font-size:11px;margin-left:6px" x-text="'(' + filteredRepos().length + ')'"></span>
+            <span style="flex:1"></span>
+            <button class="icon-btn" style="font-size:11px" @click="expandAllFolders()" title="Expand semua">⊞</button>
+            <button class="icon-btn" style="font-size:11px" @click="collapseAllFolders()" title="Collapse semua">⊟</button>
           </div>
-        </template>
+          <template x-for="row in treeData().rows" :key="row.key">
+            <div>
+              <template x-if="row.type === 'folder'">
+                <div class="tree-folder-row" :style="`margin-left:${row.depth*16}px`" @click="toggleFolder(row)">
+                  <span class="tree-caret" x-text="row.open ? '▾' : '▸'"></span>
+                  <span x-text="row.open ? '📂' : '📁'"></span>
+                  <span x-text="row.name"></span>
+                  <span style="color:var(--mt);font-size:11px;font-weight:400" x-text="'(' + row.count + ')'"></span>
+                  <span x-show="row.dirty" class="tag wa" style="font-size:10px;margin-left:4px" x-text="row.dirty + ' dirty'"></span>
+                </div>
+              </template>
+              <template x-if="row.type === 'repo'">
+                <div class="tree-row" :style="`margin-left:${row.depth*16 + 8}px`" @click="openRepoWin(row.repo)">
+                  <span class="tree-repo-icon">⎇</span>
+                  <span class="tree-repo-name" x-text="row.repo.name"></span>
+                  <span class="tag bl" x-text="row.repo.branch" style="font-size:10px;margin-left:6px"></span>
+                  <span x-show="row.repo.dirty"  class="tag wa" style="font-size:10px;margin-left:4px">dirty</span>
+                  <span x-show="!row.repo.dirty" class="tag ok" style="font-size:10px;margin-left:4px">clean</span>
+                  <span style="flex:1"></span>
+                  <span class="bk-dot" :class="bkDotClass(row.repo)" style="margin-right:5px"></span>
+                  <span class="tag" :class="bkTagClass(row.repo)" x-text="bkLabel(row.repo)" style="font-size:10px;margin-right:8px"></span>
+                  <span class="mono" x-text="row.repo.lastCommit" style="color:var(--mt);font-size:10px;margin-right:8px"></span>
+                  <button class="icon-btn" style="font-size:12px" @click.stop="openRepoWin(row.repo)">↗</button>
+                </div>
+              </template>
+            </div>
+          </template>
+        </div>
         <template x-if="filteredRepos().length === 0">
           <div style="color:var(--mt);font-size:13px;padding:30px 0">No repos match filter</div>
         </template>
@@ -597,6 +650,9 @@
     <div x-show="page === 'settings'">
       <p class="page-title">Settings</p>
       <p class="page-sub">Global GitScout configuration</p>
+      <div style="display:flex;justify-content:flex-end;margin:-8px 0 14px">
+        <button class="btn btn-primary" @click="saveGlobalSettings()" :disabled="saving" x-text="saving ? 'Saving…' : '💾 Save settings'">💾 Save settings</button>
+      </div>
 
       <div class="settings-grid">
         <div class="settings-card">
@@ -608,7 +664,10 @@
               <button class="icon-btn" @click="removeScanPath(i)">✕</button>
             </div>
           </template>
-          <button class="btn btn-ghost" style="margin-top:6px;width:100%" @click="addScanPath()">+ Add path</button>
+          <div style="display:flex;gap:6px;margin-top:6px">
+            <input type="text" class="search-box" style="flex:1" placeholder="/home/user/Projects" x-model="newScanPath" @keydown.enter="addScanPath()">
+            <button class="btn btn-ghost" @click="addScanPath()">+ Add path</button>
+          </div>
         </div>
 
         <div class="settings-card">
@@ -684,7 +743,7 @@
               <span x-show="win.repo.ahead"  class="tag ok" style="font-size:10px;flex-shrink:0" x-text="'↑'+win.repo.ahead"></span>
               <span x-show="win.repo.behind" class="tag er" style="font-size:10px;flex-shrink:0" x-text="'↓'+win.repo.behind"></span>
               <span style="flex:1"></span>
-              <button class="icon-btn" style="font-size:11px;padding:2px 8px;border:1px solid var(--bd);border-radius:6px;color:var(--tx)" @click.stop="backupNow(win.repo)">▶ Backup</button>
+              <button class="icon-btn" style="font-size:11px;padding:2px 8px;border:1px solid var(--bd);border-radius:6px;color:var(--tx)" @click.stop="backupNow(win.repo)" :disabled="backingUp[win.repo.path]" x-text="backingUp[win.repo.path] ? '⏳ Backing up…' : '▶ Backup'">▶ Backup</button>
               <button class="icon-btn" style="font-size:11px;padding:2px 8px;border:1px solid var(--bd);border-radius:6px;color:var(--tx)" @click.stop="openBkWin(win.repo)">⚙</button>
             </div>
           </template>
@@ -705,6 +764,56 @@
               <span class="tag" :class="bkTagClass(win.repo)" style="font-size:10px" x-text="bkLabel(win.repo)"></span>
             </div>
           </template>
+
+          <!-- history window bar: judul + filter sumber -->
+          <template x-if="win.type === 'history' && win.hist">
+            <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;margin-left:10px">
+              <span style="font-size:12px;font-weight:600;color:var(--tx);white-space:nowrap">Log Backup</span>
+              <div style="display:flex;gap:2px;background:var(--sf3);border-radius:7px;padding:2px">
+                <button class="win-tab" :class="win.hist.source==='auto'   && 'active'" @click.stop="setHistSource(win,'auto')">Auto</button>
+                <button class="win-tab" :class="win.hist.source==='manual' && 'active'" @click.stop="setHistSource(win,'manual')">Manual</button>
+                <button class="win-tab" :class="win.hist.source===''       && 'active'" @click.stop="setHistSource(win,'')">Semua</button>
+              </div>
+              <span style="flex:1"></span>
+              <span class="tag dm" style="font-size:10px" x-text="win.hist.total + ' entri'"></span>
+            </div>
+          </template>
+        </div>
+
+        <!-- HISTORY (semua log, berpaginasi) -->
+        <div class="win-body" x-show="win.type === 'history'">
+          <template x-if="win.hist">
+            <div>
+              <template x-if="win.hist.error"><div class="sub-err" x-text="win.hist.error"></div></template>
+              <template x-if="!win.hist.error && !win.hist.loading && win.hist.entries.length === 0">
+                <div class="sub-note" style="text-align:center;padding:30px 0">Belum ada log untuk filter ini.</div>
+              </template>
+              <template x-if="win.hist.entries.length > 0">
+                <div class="tbl-wrap">
+                  <table>
+                    <thead><tr><th>Waktu</th><th>Repository</th><th>Sumber</th><th>Hasil</th><th>Pesan</th></tr></thead>
+                    <tbody>
+                      <template x-for="(e,i) in win.hist.entries" :key="e.time + '|' + e.path + '|' + i">
+                        <tr>
+                          <td class="mono" style="white-space:nowrap" x-text="fmtTime(e.time)"></td>
+                          <td><div style="font-weight:600;font-size:12px" x-text="e.name"></div></td>
+                          <td><span class="tag" :class="e.source==='auto' ? 'bl' : 'dm'" style="font-size:10px" x-text="e.source"></span></td>
+                          <td><span class="tag" :class="histTagClass(e)" x-text="histLabel(e)"></span></td>
+                          <td style="font-size:11px;word-break:break-word;white-space:normal" x-text="e.message"></td>
+                        </tr>
+                      </template>
+                    </tbody>
+                  </table>
+                </div>
+              </template>
+              <div class="pager">
+                <span x-show="win.hist.loading">Memuat…</span>
+                <button class="btn btn-ghost" style="font-size:11px;padding:3px 9px" :disabled="win.hist.page <= 0 || win.hist.loading" @click.stop="histGo(win, win.hist.page - 1)">‹ Sebelumnya</button>
+                <span class="mono" x-text="'Hal ' + (win.hist.page + 1) + ' / ' + histPages(win.hist)"></span>
+                <button class="btn btn-ghost" style="font-size:11px;padding:3px 9px" :disabled="win.hist.page + 1 >= histPages(win.hist) || win.hist.loading" @click.stop="histGo(win, win.hist.page + 1)">Berikutnya ›</button>
+              </div>
+            </div>
+          </template>
         </div>
 
         <!-- REPO DETAIL -->
@@ -717,58 +826,178 @@
                 </div>
               </template>
 
-              <div class="detail-grid">
-                <div class="detail-cell">
-                  <div class="detail-cell-lbl">Branch</div>
-                  <div class="detail-cell-val"><span class="tag bl" x-text="win.repo.branch"></span></div>
-                </div>
-                <div class="detail-cell">
-                  <div class="detail-cell-lbl">Status</div>
-                  <div class="detail-cell-val" x-text="win.repo.dirty ? 'Dirty' : 'Clean'" :style="win.repo.dirty ? 'color:var(--wa)' : 'color:var(--ok)'"></div>
-                </div>
-                <div class="detail-cell">
-                  <div class="detail-cell-lbl">Modified / Staged / Untracked</div>
-                  <div class="detail-cell-val mono" x-text="`${win.repo.modified} / ${win.repo.staged} / ${win.repo.untracked}`"></div>
-                </div>
-                <div class="detail-cell">
-                  <div class="detail-cell-lbl">Ahead / Behind</div>
-                  <div class="detail-cell-val mono" x-text="`↑${win.repo.ahead}  ↓${win.repo.behind}`"></div>
-                </div>
-                <div class="detail-cell">
-                  <div class="detail-cell-lbl">Last Commit</div>
-                  <div class="detail-cell-val mono" x-text="win.repo.lastCommit"></div>
-                </div>
-                <div class="detail-cell">
-                  <div class="detail-cell-lbl">Backup</div>
-                  <div class="detail-cell-val">
-                    <span class="bk-dot" :class="bkDotClass(win.repo)" style="margin-right:6px"></span>
-                    <span class="tag" :class="bkTagClass(win.repo)" x-text="bkLabel(win.repo)"></span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">
+                <button class="btn btn-ghost" :style="rv(win)==='overview' ? 'border-color:var(--ac);color:var(--ac)' : ''" @click.stop="setRepoView(win,'overview')">▤ Overview</button>
+                <button class="btn btn-ghost" :style="rv(win)==='branches' ? 'border-color:var(--ac);color:var(--ac)' : ''" @click.stop="setRepoView(win,'branches')">⎇ Branches</button>
+                <button class="btn btn-ghost" :style="rv(win)==='log' ? 'border-color:var(--ac);color:var(--ac)' : ''" @click.stop="setRepoView(win,'log')">📋 Log</button>
+                <button class="btn btn-ghost" :style="rv(win)==='diff' ? 'border-color:var(--ac);color:var(--ac)' : ''" @click.stop="setRepoView(win,'diff')">🔀 Diff</button>
+              </div>
+
+              <!-- ── OVERVIEW ── -->
+              <div x-show="rv(win)==='overview'">
+                <div class="detail-grid">
+                  <div class="detail-cell">
+                    <div class="detail-cell-lbl">Branch</div>
+                    <div class="detail-cell-val"><span class="tag bl" x-text="win.repo.branch"></span></div>
+                  </div>
+                  <div class="detail-cell">
+                    <div class="detail-cell-lbl">Status</div>
+                    <div class="detail-cell-val" x-text="win.repo.dirty ? 'Dirty' : 'Clean'" :style="win.repo.dirty ? 'color:var(--wa)' : 'color:var(--ok)'"></div>
+                  </div>
+                  <div class="detail-cell">
+                    <div class="detail-cell-lbl">Modified / Staged / Untracked</div>
+                    <div class="detail-cell-val mono" x-text="`${win.repo.modified} / ${win.repo.staged} / ${win.repo.untracked}`"></div>
+                  </div>
+                  <div class="detail-cell">
+                    <div class="detail-cell-lbl">Ahead / Behind</div>
+                    <div class="detail-cell-val mono" x-text="`↑${win.repo.ahead}  ↓${win.repo.behind}`"></div>
+                  </div>
+                  <div class="detail-cell">
+                    <div class="detail-cell-lbl">Last Commit</div>
+                    <div class="detail-cell-val mono" x-text="win.repo.lastCommit"></div>
+                  </div>
+                  <div class="detail-cell">
+                    <div class="detail-cell-lbl">Backup</div>
+                    <div class="detail-cell-val">
+                      <span class="bk-dot" :class="bkDotClass(win.repo)" style="margin-right:6px"></span>
+                      <span class="tag" :class="bkTagClass(win.repo)" x-text="bkLabel(win.repo)"></span>
+                    </div>
                   </div>
                 </div>
+
+                <div style="font-size:11px;font-weight:600;color:var(--mt);text-transform:uppercase;letter-spacing:.05em;margin:16px 0 8px">Recent Commits</div>
+                <div class="tbl-wrap">
+                  <table>
+                    <thead><tr><th>Hash</th><th>Message</th><th>Author</th><th>Date</th></tr></thead>
+                    <tbody>
+                      <template x-for="c in win.repo.commits" :key="c.hash">
+                        <tr>
+                          <td class="mono" x-text="c.hash"></td>
+                          <td x-text="c.msg"></td>
+                          <td x-text="c.author"></td>
+                          <td class="mono" x-text="c.date"></td>
+                        </tr>
+                      </template>
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
-              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
-                <button class="btn btn-ghost">⎇ Branches</button>
-                <button class="btn btn-ghost">📋 Log</button>
-                <button class="btn btn-ghost">🔀 Diff</button>
+              <!-- ── BRANCHES ── -->
+              <div x-show="rv(win)==='branches'">
+                <div class="sub-head">
+                  <span class="sub-title">Branches</span>
+                  <span style="flex:1"></span>
+                  <button class="btn btn-ghost" style="font-size:11px;padding:3px 9px" :disabled="win.br && win.br.loading" @click.stop="loadBranches(win)">↻ Refresh</button>
+                </div>
+                <template x-if="win.br && win.br.loading"><div class="sub-note">Memuat branch…</div></template>
+                <template x-if="win.br && win.br.error"><div class="sub-err" x-text="win.br.error"></div></template>
+                <template x-if="win.br && !win.br.loading && !win.br.error && win.br.list.length === 0"><div class="sub-note">Belum ada branch.</div></template>
+                <template x-if="win.br && !win.br.loading && !win.br.error && win.br.list.length > 0">
+                  <div class="tbl-wrap">
+                    <table>
+                      <thead><tr><th>Branch</th><th>Upstream</th><th>Commit terakhir</th><th>Update</th></tr></thead>
+                      <tbody>
+                        <template x-for="b in win.br.list" :key="(b.isRemote ? 'r:' : 'l:') + b.name">
+                          <tr>
+                            <td>
+                              <span x-show="b.isCurrent" style="color:var(--ok);margin-right:4px" title="Branch aktif">●</span>
+                              <span class="tag" :class="b.isRemote ? 'dm' : 'bl'" x-text="b.name"></span>
+                            </td>
+                            <td class="mono">
+                              <span x-text="b.upstream || '—'"></span>
+                              <span x-show="b.track" style="color:var(--wa)" x-text="'(' + b.track + ')'"></span>
+                            </td>
+                            <td><span class="mono" x-text="b.hash"></span> <span x-text="b.subject"></span></td>
+                            <td class="mono" x-text="b.date"></td>
+                          </tr>
+                        </template>
+                      </tbody>
+                    </table>
+                  </div>
+                </template>
               </div>
 
-              <!-- recent commits stub -->
-              <div style="font-size:11px;font-weight:600;color:var(--mt);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Recent Commits</div>
-              <div class="tbl-wrap">
-                <table>
-                  <thead><tr><th>Hash</th><th>Message</th><th>Author</th><th>Date</th></tr></thead>
-                  <tbody>
-                    <template x-for="c in win.repo.commits" :key="c.hash">
-                      <tr>
-                        <td class="mono" x-text="c.hash"></td>
-                        <td x-text="c.msg"></td>
-                        <td x-text="c.author"></td>
-                        <td class="mono" x-text="c.date"></td>
-                      </tr>
-                    </template>
-                  </tbody>
-                </table>
+              <!-- ── LOG ── -->
+              <div x-show="rv(win)==='log'">
+                <div class="sub-head">
+                  <span class="sub-title">Commit log</span>
+                  <span class="mono" style="color:var(--mt);font-size:11px" x-text="win.lg ? win.lg.commits.length + ' commit dimuat' : ''"></span>
+                  <span style="flex:1"></span>
+                  <button class="btn btn-ghost" style="font-size:11px;padding:3px 9px" :disabled="win.lg && win.lg.loading" @click.stop="loadLog(win, true)">↻ Refresh</button>
+                </div>
+                <template x-if="win.lg && win.lg.error"><div class="sub-err" x-text="win.lg.error"></div></template>
+                <template x-if="win.lg && !win.lg.loading && !win.lg.error && win.lg.commits.length === 0"><div class="sub-note">Belum ada commit.</div></template>
+                <template x-if="win.lg && win.lg.commits.length > 0">
+                  <div class="tbl-wrap">
+                    <table>
+                      <thead><tr><th>Hash</th><th>Message</th><th>Author</th><th>Date</th></tr></thead>
+                      <tbody>
+                        <template x-for="(c,i) in win.lg.commits" :key="c.hash + i">
+                          <tr>
+                            <td class="mono" x-text="c.hash"></td>
+                            <td x-text="c.msg"></td>
+                            <td x-text="c.author"></td>
+                            <td class="mono" x-text="c.date"></td>
+                          </tr>
+                        </template>
+                      </tbody>
+                    </table>
+                  </div>
+                </template>
+                <template x-if="win.lg && win.lg.loading"><div class="sub-note">Memuat…</div></template>
+                <template x-if="win.lg && win.lg.hasMore && !win.lg.loading">
+                  <div style="text-align:center;padding:10px">
+                    <button class="btn btn-ghost" style="font-size:11px" @click.stop="loadLog(win, false)">Muat lebih banyak</button>
+                  </div>
+                </template>
+              </div>
+
+              <!-- ── DIFF ── -->
+              <div x-show="rv(win)==='diff'">
+                <div class="sub-head">
+                  <span class="sub-title">Perubahan working tree</span>
+                  <span class="mono" style="color:var(--mt);font-size:11px" x-text="win.df ? win.df.files.length + ' file' : ''"></span>
+                  <span style="flex:1"></span>
+                  <button class="btn btn-ghost" style="font-size:11px;padding:3px 9px" :disabled="win.df && win.df.loading" @click.stop="loadChanges(win)">↻ Refresh</button>
+                </div>
+                <template x-if="win.df && win.df.loading"><div class="sub-note">Memuat perubahan…</div></template>
+                <template x-if="win.df && win.df.error"><div class="sub-err" x-text="win.df.error"></div></template>
+                <template x-if="win.df && !win.df.loading && !win.df.error && win.df.files.length === 0">
+                  <div class="sub-note">Tidak ada perubahan — working tree bersih.</div>
+                </template>
+                <template x-if="win.df && win.df.files.length > 0">
+                  <div>
+                    <div class="diff-layout">
+                      <div class="diff-files">
+                        <template x-for="f in win.df.files" :key="f.path">
+                          <div class="diff-file" :class="win.df.sel && win.df.sel.path === f.path && 'sel'" @click.stop="openDiff(win, f)" :title="f.path">
+                            <span class="tag" :class="({M:'wa',A:'ok',D:'er',R:'bl','?':'dm',U:'er'})[f.status] || 'dm'" style="font-size:10px;min-width:16px;text-align:center" x-text="f.status"></span>
+                            <span class="diff-file-name" x-text="f.path"></span>
+                            <span x-show="f.staged" class="tag ok" style="font-size:9px">staged</span>
+                          </div>
+                        </template>
+                      </div>
+                      <div style="flex:1;min-width:0">
+                        <template x-if="win.df.sel && win.df.sel.staged && win.df.sel.unstaged">
+                          <div style="display:flex;gap:4px;margin-bottom:6px">
+                            <button class="btn btn-ghost" style="font-size:10px;padding:2px 8px" :style="!win.df.staged ? 'border-color:var(--ac);color:var(--ac)' : ''" @click.stop="setDiffStaged(win, false)">Unstaged</button>
+                            <button class="btn btn-ghost" style="font-size:10px;padding:2px 8px" :style="win.df.staged ? 'border-color:var(--ac);color:var(--ac)' : ''" @click.stop="setDiffStaged(win, true)">Staged</button>
+                          </div>
+                        </template>
+                        <div class="diff-view" style="max-width:100%">
+                          <template x-if="win.df.diffLoading"><div class="sub-note" style="padding:10px">Memuat diff…</div></template>
+                          <template x-if="win.df.diffError"><div class="sub-err" style="padding:10px" x-text="win.df.diffError"></div></template>
+                          <template x-if="!win.df.diffLoading && !win.df.diffError && win.df.diff && win.df.diff.binary"><div class="sub-note" style="padding:10px">File biner — diff tidak ditampilkan.</div></template>
+                          <template x-if="!win.df.diffLoading && !win.df.diffError && win.df.diff && !win.df.diff.binary && win.df.lines.length === 0"><div class="sub-note" style="padding:10px">Tidak ada perbedaan isi (mungkin hanya perubahan mode/permission).</div></template>
+                          <template x-for="(l,i) in win.df.lines" :key="i"><div class="dl" :class="l.c" x-text="l.t"></div></template>
+                        </div>
+                        <template x-if="win.df.diff && win.df.diff.truncated"><div class="sub-note" style="padding:6px 0">Diff terlalu besar, hanya sebagian awal yang ditampilkan.</div></template>
+                      </div>
+                    </div>
+                    <template x-if="win.df.truncated"><div class="sub-note">Daftar dipotong: hanya 1000 file pertama yang ditampilkan.</div></template>
+                  </div>
+                </template>
               </div>
             </div>
           </template>
@@ -827,8 +1056,8 @@
                   </div>
                 </div>
                 <div style="display:flex;gap:8px;margin-top:4px">
-                  <button class="btn btn-primary" @click="saveBackupSettings(win.repo)">Save</button>
-                  <button class="btn btn-warn"    @click="backupNow(win.repo)">▶ Backup Now</button>
+                  <button class="btn btn-primary" @click="saveBackupSettings(win.repo)" :disabled="saving" x-text="saving ? 'Saving…' : 'Save'">Save</button>
+                  <button class="btn btn-warn"    @click="backupNow(win.repo)" :disabled="backingUp[win.repo.path]" x-text="backingUp[win.repo.path] ? '⏳ Backing up…' : '▶ Backup Now'">▶ Backup Now</button>
                 </div>
               </div>
 
@@ -864,7 +1093,7 @@
                   </div>
                 </div>
                 <div style="display:flex;gap:8px;margin-top:4px">
-                  <button class="btn btn-primary" @click="saveBackupSettings(win.repo)">Save</button>
+                  <button class="btn btn-primary" @click="saveBackupSettings(win.repo)" :disabled="saving" x-text="saving ? 'Saving…' : 'Save'">Save</button>
                 </div>
               </div>
 
@@ -896,6 +1125,17 @@
   </div><!-- /win-layer -->
 
 </div><!-- /app -->
+
+<!-- ══ TOASTS ══ -->
+<div id="toast-stack">
+  <template x-for="t in toasts" :key="t.id">
+    <div class="toast" :class="t.type">
+      <span class="toast-ico" x-text="({ok:'✓',er:'✗',wa:'⚠',info:'ℹ'})[t.type] || 'ℹ'"></span>
+      <span class="toast-msg" x-text="t.msg"></span>
+      <button class="toast-x" @click="dismissToast(t.id)">✕</button>
+    </div>
+  </template>
+</div>
 
 <!-- ══ DOCK ══ -->
 <div id="dock">
@@ -937,7 +1177,13 @@ function app() {
 
     windows: [],
     winZTop: 200,
+    toasts: [], toastSeq: 0,
+    backingUp: {},     // path -> true selama backup berjalan
+    saving: false,
+    newScanPath: '',
     winCascade: 0,
+    dashLog: { entries: [], total: 0, error: '' },   // 10 auto-backup terakhir (dashboard)
+    expanded: {},      // folder key -> true/false (tree view)
 
     // ── WINDOW MANAGEMENT ──
     openRepoWin(repo) {
@@ -945,7 +1191,7 @@ function app() {
       this.winCascade++;
       this.windows.push({
         id: Date.now(), type: 'repo', title: repo.name,
-        repo, x: off, y: off, w: 620, h: 500, z: ++this.winZTop,
+        repo, x: off, y: off, w: 620, h: 500, z: ++this.winZTop, ...this.repoWinState(),
       });
       // lazy-load commits asli sekali per repo (bukan simulasi)
       if (!repo.commits) {
@@ -969,7 +1215,7 @@ function app() {
         this.winCascade++;
         this.windows.push({
           id: Date.now(), type: 'backup', bkTab: 'config',
-          repo, x: off, y: off, w: 520, h: 500, z: ++this.winZTop,
+          repo, x: off, y: off, w: 520, h: 500, z: ++this.winZTop, ...this.repoWinState(),
         });
       }
     },
@@ -994,6 +1240,258 @@ function app() {
       const onUp   = ()  => { document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); };
       document.addEventListener('mousemove', onMove);
       document.addEventListener('mouseup',   onUp);
+    },
+
+    // ── TOAST / NOTIFIKASI ──
+    // type: 'ok' | 'er' | 'wa' | 'info'
+    toast(type, msg, ttl) {
+      const id = ++this.toastSeq;
+      this.toasts.push({ id, type, msg });
+      if (this.toasts.length > 5) this.toasts.shift();
+      setTimeout(() => this.dismissToast(id), ttl || (type === 'er' ? 8000 : 4000));
+    },
+    dismissToast(id) { this.toasts = this.toasts.filter(t => t.id !== id); },
+
+    // ── REPO DETAIL: Branches / Log / Diff (read-only) ──
+    repoWinState() {
+      return {
+        view: 'overview',
+        br: { loading: false, error: '', list: [] },
+        lg: { loading: false, error: '', commits: [], hasMore: false },
+        df: { loading: false, error: '', files: [], truncated: false, sel: null, staged: false,
+              diffLoading: false, diffError: '', diff: null, lines: [], tok: 0 },
+      };
+    },
+    rv(win) { return win.view || 'overview'; },
+
+    setRepoView(win, v) {
+      if (!win.br) Object.assign(win, this.repoWinState());
+      win.view = v;
+      if (v === 'branches') this.loadBranches(win);
+      else if (v === 'log') this.loadLog(win, true);
+      else if (v === 'diff') this.loadChanges(win);
+    },
+
+    async loadBranches(win) {
+      const b = win.br;
+      b.loading = true; b.error = '';
+      try {
+        b.list = (await window.go.main.App.GetBranches(win.repo.path)) || [];
+      } catch (err) {
+        console.error('GetBranches gagal:', err);
+        b.list = [];
+        b.error = 'Gagal memuat branch: ' + err;
+      } finally {
+        b.loading = false;
+      }
+    },
+
+    async loadLog(win, reset) {
+      const lg = win.lg;
+      if (lg.loading) return;
+      if (reset) { lg.commits = []; lg.hasMore = false; }
+      lg.loading = true; lg.error = '';
+      try {
+        const page = await window.go.main.App.GetCommitPage(win.repo.path, lg.commits.length, 50);
+        lg.commits = lg.commits.concat(page.commits || []);
+        lg.hasMore = !!page.hasMore;
+      } catch (err) {
+        console.error('GetCommitPage gagal:', err);
+        lg.error = 'Gagal memuat log: ' + err;
+      } finally {
+        lg.loading = false;
+      }
+    },
+
+    async loadChanges(win) {
+      const df = win.df;
+      const prev = df.sel ? df.sel.path : null;
+      df.loading = true; df.error = '';
+      try {
+        const res = await window.go.main.App.GetChangedFiles(win.repo.path);
+        df.files = res.files || [];
+        df.truncated = !!res.truncated;
+        const keep = df.files.find(f => f.path === prev) || df.files[0] || null;
+        if (keep) {
+          df.loading = false;
+          await this.openDiff(win, keep);
+        } else {
+          df.sel = null; df.diff = null; df.lines = []; df.diffError = '';
+        }
+      } catch (err) {
+        console.error('GetChangedFiles gagal:', err);
+        df.files = [];
+        df.error = 'Gagal memuat perubahan: ' + err;
+      } finally {
+        df.loading = false;
+      }
+    },
+
+    async openDiff(win, f) {
+      const df = win.df;
+      df.sel = f;
+      df.staged = !!f.staged && !f.unstaged && !f.untracked; // staged saja -> tampilkan diff staged
+      await this.fetchDiff(win);
+    },
+
+    async setDiffStaged(win, staged) {
+      win.df.staged = staged;
+      await this.fetchDiff(win);
+    },
+
+    async fetchDiff(win) {
+      const df = win.df;
+      if (!df.sel) return;
+      const tok = ++df.tok; // abaikan hasil lama kalau user keburu klik file lain
+      df.diffLoading = true; df.diffError = ''; df.diff = null; df.lines = [];
+      try {
+        const d = await window.go.main.App.GetFileDiff(win.repo.path, df.sel.path, df.staged);
+        if (tok !== df.tok) return;
+        df.diff = d;
+        df.lines = this.diffLines(d.text);
+      } catch (err) {
+        if (tok !== df.tok) return;
+        console.error('GetFileDiff gagal:', err);
+        df.diffError = 'Gagal memuat diff: ' + err;
+      } finally {
+        if (tok === df.tok) df.diffLoading = false;
+      }
+    },
+
+    diffLines(text) {
+      if (!text) return [];
+      const MAX = 4000;
+      const lines = text.split('\n');
+      if (lines[lines.length - 1] === '') lines.pop();
+      const out = [];
+      let inHunk = false;
+      for (const l of lines.slice(0, MAX)) {
+        let c = '';
+        if (l.startsWith('diff ')) { inHunk = false; c = 'meta'; }
+        else if (l.startsWith('@@')) { inHunk = true; c = 'hunk'; }
+        else if (!inHunk) c = 'meta';
+        else if (l.startsWith('+')) c = 'add';
+        else if (l.startsWith('-')) c = 'del';
+        out.push({ t: l, c });
+      }
+      if (lines.length > MAX) out.push({ t: `… ${lines.length - MAX} baris lagi tidak ditampilkan`, c: 'meta' });
+      return out;
+    },
+
+    // ── LOG BACKUP: dashboard (10 terakhir) + window "lihat semua" ──
+    fmtTime(iso) {
+      const d = new Date(iso);
+      if (isNaN(d)) return iso || '';
+      const p = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    },
+    histLabel(e) { return e.conflict ? 'Conflict' : !e.ok ? 'Failed' : e.skipped ? 'Skipped' : 'OK'; },
+    histTagClass(e) { return ({ Conflict: 'wa', Failed: 'er', Skipped: 'dm', OK: 'ok' })[this.histLabel(e)]; },
+
+    async loadDashLog() {
+      try {
+        const p = await window.go.main.App.GetBackupHistory(0, 10, 'auto', '');
+        this.dashLog.entries = p.entries || [];
+        this.dashLog.total = p.total || 0;
+        this.dashLog.error = '';
+      } catch (err) {
+        console.error('GetBackupHistory gagal:', err);
+        this.dashLog.error = 'Gagal memuat log: ' + err;
+      }
+    },
+
+    // dipanggil setelah ada backup baru (manual/auto) supaya semua tampilan log ikut segar
+    refreshLogs() {
+      this.loadDashLog();
+      this.windows.filter(w => w.type === 'history' && w.hist.page === 0).forEach(w => this.loadHist(w));
+    },
+
+    openHistoryWin() {
+      const ex = this.windows.find(w => w.type === 'history');
+      if (ex) { ex.z = ++this.winZTop; this.loadHist(ex); return; }
+      const off = 70 + (this.winCascade % 6) * 28;
+      this.winCascade++;
+      this.windows.push({
+        id: Date.now(), type: 'history', x: off, y: off, w: 760, h: 520, z: ++this.winZTop,
+        hist: { source: 'auto', page: 0, size: 20, total: 0, entries: [], loading: false, error: '', tok: 0 },
+      });
+      this.loadHist(this.windows[this.windows.length - 1]);
+    },
+
+    async loadHist(win) {
+      const h = win.hist;
+      const tok = ++h.tok;
+      h.loading = true; h.error = '';
+      try {
+        const p = await window.go.main.App.GetBackupHistory(h.page * h.size, h.size, h.source, '');
+        if (tok !== h.tok) return;
+        h.entries = p.entries || [];
+        h.total = p.total || 0;
+        // halaman kosong padahal masih ada data (mis. filter berubah) -> mundur ke halaman terakhir
+        if (h.entries.length === 0 && h.total > 0 && h.page > 0) {
+          h.page = this.histPages(h) - 1;
+          h.loading = false;
+          return this.loadHist(win);
+        }
+      } catch (err) {
+        if (tok !== h.tok) return;
+        console.error('GetBackupHistory gagal:', err);
+        h.error = 'Gagal memuat log: ' + err;
+      } finally {
+        if (tok === h.tok) h.loading = false;
+      }
+    },
+
+    histPages(h) { return Math.max(1, Math.ceil((h.total || 0) / h.size)); },
+    histGo(win, page) {
+      win.hist.page = Math.max(0, Math.min(page, this.histPages(win.hist) - 1));
+      this.loadHist(win);
+    },
+    setHistSource(win, s) { win.hist.source = s; win.hist.page = 0; this.loadHist(win); },
+
+    openRepoByPath(path) {
+      const repo = this.repos.find(r => r.path === path);
+      if (!repo) { this.toast('wa', 'Repo tidak ada di daftar scan saat ini: ' + path); return; }
+      const ex = this.windows.find(w => w.repo && w.repo.id === repo.id);
+      if (ex) { ex.z = ++this.winZTop; return; }
+      this.openRepoWin(repo);
+    },
+
+    // ── GLOBAL SETTINGS ──
+    scheduleToLabel(bc) {
+      if (bc && bc.scheduleType === 'fixed') return 'Daily 03:00';
+      const h = bc && bc.intervalHours;
+      return [1, 3, 6, 12].includes(h) ? `Every ${h}h` : 'Every 6h';
+    },
+    labelToSchedule(label) {
+      const m = /^Every (\d+)h$/.exec(label || '');
+      if (m) return { scheduleType: 'interval', intervalHours: Number(m[1]), fixedTime: '03:00' };
+      return { scheduleType: 'fixed', intervalHours: 6, fixedTime: '03:00' };
+    },
+    async saveGlobalSettings() {
+      if (!this.cfg) this.cfg = { scanPaths: [], defaults: {}, repos: {} };
+      const sch = this.labelToSchedule(this.settings.defaultSchedule);
+      this.cfg.defaults = {
+        ...(this.cfg.defaults || {}),
+        scheduleType: sch.scheduleType,
+        intervalHours: sch.intervalHours,
+        fixedTime: sch.fixedTime,
+        commitTemplate: this.settings.defaultCommitMsg,
+        skipIfClean: this.settings.skipIfClean,
+        conflictPrefix: this.settings.conflictPrefix,
+      };
+      this.cfg.notifySuccess = this.settings.notifySuccess;
+      this.cfg.notifyFailure = this.settings.notifyFail;
+      this.saving = true;
+      try {
+        await window.go.main.App.SaveConfig(this.cfg);
+        this.toast('ok', 'Settings tersimpan');
+      } catch (err) {
+        console.error('SaveConfig (global) gagal:', err);
+        this.toast('er', 'Gagal simpan settings: ' + err);
+      } finally {
+        this.saving = false;
+      }
     },
 
     // ── REPO HELPERS ──
@@ -1034,13 +1532,49 @@ function app() {
       repo.backup.history = state.history;
     },
 
-    async backupNow(repo) {
+    async refreshRepo(repo) {
       try {
+        const s = await window.go.main.App.GetRepoStatus(repo.path);
+        Object.assign(repo, {
+          branch: s.branch || '—', dirty: s.dirty,
+          modified: s.modified || 0, staged: s.staged || 0, untracked: s.untracked || 0,
+          ahead: s.ahead || 0, behind: s.behind || 0, lastCommit: s.lastCommit || '—',
+        });
+        const commits = await window.go.main.App.GetRecentCommits(repo.path, 5);
+        repo.commits = commits || [];
+      } catch (err) {
+        console.error('refreshRepo gagal:', err);
+      }
+    },
+
+    async backupNow(repo) {
+      if (this.backingUp[repo.path]) return;
+      this.backingUp[repo.path] = true;
+      try {
+        this.toast('info', `Backup dimulai: ${repo.name}…`, 2500);
         const res = await window.go.main.App.BackupNow(repo.path);
         this.applyBackupResult(repo, res);
+        if (res.skipped) {
+          this.toast('info', `${repo.name}: tidak ada perubahan, backup dilewati`);
+        } else if (res.conflict) {
+          this.toast('wa', `${repo.name}: ${res.message}`, 9000);
+        } else if (res.ok) {
+          this.toast('ok', `${repo.name}: backup berhasil — ${res.message}`);
+        } else {
+          this.toast('er', `${repo.name}: backup gagal — ${res.message}`);
+        }
       } catch (err) {
         console.error('BackupNow gagal:', err);
-        alert('Backup gagal: ' + err);
+        // Wails membuang BackupResult kalau Go return error, jadi catat manual ke history
+        this.applyBackupResult(repo, {
+          ok: false, skipped: false, conflict: false, message: String(err),
+          timestamp: new Date().toISOString().slice(0, 16).replace('T', ' '),
+        });
+        this.toast('er', `${repo.name}: backup gagal — ${err}`);
+      } finally {
+        this.backingUp[repo.path] = false;
+        this.refreshLogs();
+        await this.refreshRepo(repo); // status/last commit di UI ikut ter-update
       }
     },
 
@@ -1062,53 +1596,96 @@ function app() {
           conflictPrefix: repo.backup.conflictPrefix,
         },
       };
+      this.saving = true;
       try {
         await window.go.main.App.SaveConfig(this.cfg);
+        this.toast('ok', `Pengaturan backup ${repo.name} tersimpan (auto-backup ${repo.backup.enabled ? 'ON' : 'OFF'})`);
       } catch (err) {
         console.error('SaveConfig gagal:', err);
-        alert('Gagal simpan config: ' + err);
+        this.toast('er', 'Gagal simpan config: ' + err);
+      } finally {
+        this.saving = false;
       }
     },
 
     async addScanPath() {
-      const p = window.prompt('Path folder untuk di-scan (absolute path):', '/home/' + (this.cfg && this.cfg.user || 'user') + '/');
-      if (!p || !p.trim()) return;
-      const clean = p.trim();
-      if (this.settings.scanPaths.includes(clean)) return;
+      const clean = (this.newScanPath || '').trim();
+      if (!clean) { this.toast('wa', 'Isi path folder dulu'); return; }
+      if (this.settings.scanPaths.includes(clean)) { this.toast('wa', `Path sudah ada: ${clean}`); return; }
       this.settings.scanPaths.push(clean);
-      await this.saveScanPaths();
+      this.newScanPath = '';
+      await this.saveScanPaths(`Scan path ditambahkan: ${clean}`);
     },
 
     async removeScanPath(i) {
-      this.settings.scanPaths.splice(i, 1);
-      await this.saveScanPaths();
+      const removed = this.settings.scanPaths.splice(i, 1)[0];
+      await this.saveScanPaths(`Scan path dihapus: ${removed}`);
     },
 
-    async saveScanPaths() {
+    async saveScanPaths(okMsg) {
       if (!this.cfg) this.cfg = { scanPaths: [], defaults: {}, repos: {} };
       this.cfg.scanPaths = [...this.settings.scanPaths];
       try {
         await window.go.main.App.SaveConfig(this.cfg);
       } catch (err) {
         console.error('SaveConfig (scanPaths) gagal:', err);
-        alert('Gagal simpan scan paths: ' + err);
+        this.toast('er', 'Gagal simpan scan paths: ' + err);
         return;
       }
       await this.scanRepos();
+      this.toast('ok', `${okMsg || 'Scan paths tersimpan'} — ${this.repos.length} repo ditemukan`);
     },
 
-    treeGroups() {
-      const repos = this.filteredRepos();
-      const map = {};
-      repos.forEach(r => {
-        // group by parent directory
-        const parts = r.path.replace('~/', '').split('/');
-        const root = parts.length > 1 ? '~/' + parts.slice(0, -1).join('/') : '~/';
-        if (!map[root]) map[root] = [];
-        map[root].push(r);
-      });
-      return Object.entries(map).map(([root, repos]) => ({ root, repos }));
+    // Tree folder bertingkat: prefix folder yang sama di semua repo jadi label root,
+    // sisanya jadi folder yang bisa collapse/expand (1 folder = 1 baris).
+    treeData() {
+      const all = this.repos;
+      if (!all.length) return { root: '', rows: [], keys: [] };
+      const seg = p => p.split('/').filter(Boolean);
+      let common = seg(all[0].path).slice(0, -1);
+      for (const r of all) {
+        const d = seg(r.path).slice(0, -1);
+        let i = 0;
+        while (i < common.length && i < d.length && common[i] === d[i]) i++;
+        common = common.slice(0, i);
+      }
+      const root = { children: {}, repos: [] };
+      for (const r of this.filteredRepos()) {
+        let n = root;
+        for (const s of seg(r.path).slice(common.length, -1)) {
+          n.children[s] = n.children[s] || { name: s, children: {}, repos: [] };
+          n = n.children[s];
+        }
+        n.repos.push(r);
+      }
+      // saat search/filter aktif, folder otomatis terbuka (kecuali user menutupnya manual)
+      const force = !!this.repoQ.trim() || this.repoFilt !== 'all';
+      const count = n => n.repos.length + Object.values(n.children).reduce((a, c) => a + count(c), 0);
+      const dirty = n => n.repos.filter(r => r.dirty).length + Object.values(n.children).reduce((a, c) => a + dirty(c), 0);
+      const byName = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' });
+      const rows = [], keys = [];
+      const walk = (n, depth, prefix, visible) => {
+        for (const name of Object.keys(n.children).sort(byName)) {
+          const c = n.children[name];
+          const key = prefix + '/' + name;
+          const open = this.expanded[key] !== undefined ? this.expanded[key] : force;
+          keys.push(key);
+          if (visible) rows.push({ type: 'folder', key, name, depth, open, count: count(c), dirty: dirty(c) });
+          walk(c, depth + 1, key, visible && open);
+        }
+        if (visible) {
+          for (const r of n.repos.slice().sort((a, b) => byName(a.name, b.name))) {
+            rows.push({ type: 'repo', key: 'repo:' + r.id, depth, repo: r });
+          }
+        }
+      };
+      walk(root, 0, '', true);
+      const label = '/' + common.join('/');
+      return { root: label.replace(/^\/home\/[^/]+/, '~') || '/', rows, keys };
     },
+    toggleFolder(row) { this.expanded[row.key] = !row.open; },
+    expandAllFolders()   { const o = {}; this.treeData().keys.forEach(k => o[k] = true);  this.expanded = o; },
+    collapseAllFolders() { const o = {}; this.treeData().keys.forEach(k => o[k] = false); this.expanded = o; },
 
     mapStatusToRepo(s) {
       const rc = (this.cfg && this.cfg.repos) ? this.cfg.repos[s.path] : null;
@@ -1147,15 +1724,17 @@ function app() {
       };
     },
 
-    async scanRepos() {
+    async scanRepos(notify = false) {
       this.loading = true;
       this.scanError = '';
       try {
         const statuses = await window.go.main.App.ScanRepos();
         this.repos = (statuses || []).map(s => this.mapStatusToRepo(s));
+        if (notify) this.toast('ok', `Scan selesai: ${this.repos.length} repo ditemukan`);
       } catch (err) {
         console.error('ScanRepos gagal:', err);
         this.scanError = 'Scan gagal: ' + err;
+        this.toast('er', this.scanError);
       }
       this.loading = false;
     },
@@ -1169,19 +1748,35 @@ function app() {
           this.settings.defaultCommitMsg = this.cfg.defaults.commitTemplate || this.settings.defaultCommitMsg;
           this.settings.skipIfClean = this.cfg.defaults.skipIfClean !== false;
           this.settings.conflictPrefix = this.cfg.defaults.conflictPrefix || this.settings.conflictPrefix;
+          this.settings.defaultSchedule = this.scheduleToLabel(this.cfg.defaults);
+          this.settings.notifySuccess = !!this.cfg.notifySuccess;
+          this.settings.notifyFail = this.cfg.notifyFailure !== false;
         }
       } catch (err) {
         console.error('GetConfig gagal:', err);
+        this.toast('er', 'Gagal load config: ' + err);
         this.cfg = { scanPaths: [], defaults: {}, repos: {} };
       }
       await this.scanRepos();
+      this.loadDashLog();
 
       // Dengerin event dari scheduler background (auto-backup) di Go,
       // biar UI update live tanpa perlu rescan manual.
       if (window.runtime && window.runtime.EventsOn) {
         window.runtime.EventsOn('backup:auto-completed', (payload) => {
           const repo = this.repos.find(r => r.path === payload.path);
-          if (repo) this.applyBackupResult(repo, payload.result);
+          const r = payload.result || {};
+          const name = repo ? repo.name : String(payload.path).split('/').pop();
+          if (repo) { this.applyBackupResult(repo, r); this.refreshRepo(repo); }
+          this.refreshLogs();
+          // Toast auto-backup mengikuti toggle di Settings → Notifications
+          if (!r.ok) {
+            if (this.settings.notifyFail) this.toast('er', `Auto-backup ${name} gagal — ${r.message || 'unknown error'}`);
+          } else if (r.conflict) {
+            if (this.settings.notifyFail) this.toast('wa', `Auto-backup ${name}: ${r.message}`, 9000);
+          } else if (!r.skipped && this.settings.notifySuccess) {
+            this.toast('ok', `Auto-backup ${name} berhasil — ${r.message}`);
+          }
         });
       }
     }

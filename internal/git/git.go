@@ -4,8 +4,11 @@ package git
 
 import (
 	"bytes"
+	"context"
 	"fmt"
+	"os"
 	"os/exec"
+	"time"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -25,13 +28,30 @@ type Status struct {
 	Error     string `json:"error,omitempty"`
 }
 
+// cmdTimeout membatasi lama satu perintah git. Tanpa batas, git yang menggantung
+// (jaringan putus, prompt kredensial, dll) bikin UI nunggu selamanya.
+const cmdTimeout = 3 * time.Minute
+
 func run(dir string, args ...string) (string, error) {
-	cmd := exec.Command("git", args...)
+	ctx, cancel := context.WithTimeout(context.Background(), cmdTimeout)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir
+	cmd.WaitDelay = 5 * time.Second // jangan nunggu child (ssh) yang masih pegang pipe
+	// App GUI tidak punya terminal interaktif: matikan semua prompt supaya git
+	// langsung gagal dengan pesan jelas, bukan diam menunggu input.
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_EDITOR=true", "GIT_MERGE_AUTOEDIT=no")
+	if os.Getenv("GIT_SSH_COMMAND") == "" {
+		cmd.Env = append(cmd.Env, "GIT_SSH_COMMAND=ssh -o BatchMode=yes -o ConnectTimeout=15")
+	}
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &out
 	err := cmd.Run()
+	if ctx.Err() == context.DeadlineExceeded {
+		err = fmt.Errorf("git %s timeout setelah %s", args[0], cmdTimeout)
+	}
 	// PENTING: trim cuma trailing newline, JANGAN strings.TrimSpace() di seluruh blob.
 	// TrimSpace akan menghapus spasi di awal BARIS PERTAMA — dan untuk `git status
 	// --porcelain`, kolom pertama baris adalah spasi yang berarti (status index vs

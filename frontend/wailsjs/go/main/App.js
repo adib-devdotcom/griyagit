@@ -6,8 +6,28 @@ export function BackupNow(arg1) {
   return window['go']['main']['App']['BackupNow'](arg1);
 }
 
+export function GetBackupHistory(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['GetBackupHistory'](arg1, arg2, arg3, arg4);
+}
+
+export function GetBranches(arg1) {
+  return window['go']['main']['App']['GetBranches'](arg1);
+}
+
+export function GetChangedFiles(arg1) {
+  return window['go']['main']['App']['GetChangedFiles'](arg1);
+}
+
+export function GetCommitPage(arg1, arg2, arg3) {
+  return window['go']['main']['App']['GetCommitPage'](arg1, arg2, arg3);
+}
+
 export function GetConfig() {
   return window['go']['main']['App']['GetConfig']();
+}
+
+export function GetFileDiff(arg1, arg2, arg3) {
+  return window['go']['main']['App']['GetFileDiff'](arg1, arg2, arg3);
 }
 
 export function GetRecentCommits(arg1, arg2) {
