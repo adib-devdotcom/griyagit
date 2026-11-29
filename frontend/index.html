@@ -94,6 +94,20 @@
     .dock-btn:hover .tooltip { opacity: 1; }
     .dock-sep { width: 1px; height: 32px; background: rgba(255,255,255,.12); margin: 0 4px; }
 
+    /* ── BADGE VERSI / LAST BUILD (hanya channel dev) ── */
+    #build-badge {
+      position: fixed; right: 12px; bottom: 10px; z-index: 8900;
+      display: flex; align-items: center; gap: 6px;
+      font: 500 10.5px/1 'Inter', sans-serif; color: var(--mt);
+      background: var(--dock-bg); backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,.1); border-radius: 999px;
+      padding: 5px 10px; cursor: default; user-select: text;
+      box-shadow: 0 4px 16px rgba(0,0,0,.4);
+    }
+    #build-badge .bb-ver  { color: var(--tx); font-weight: 600; }
+    #build-badge .bb-tag  { color: var(--ac, #cba6f7); }
+    #build-badge .bb-sep  { opacity: .4; }
+
     /* ── PAGE TYPOGRAPHY ── */
     .page-title { font-size: 20px; font-weight: 700; color: var(--tx); margin: 0 0 4px; }
     .page-sub   { font-size: 13px; color: var(--mt); margin: 0 0 20px; }
@@ -377,6 +391,60 @@
     .tree-folder-row:hover { background: rgba(255,255,255,.05); }
     .tree-caret { color: var(--mt); font-size: 10px; width: 10px; flex-shrink: 0; }
     .tree-rail { border-left: 2px solid var(--bd); }
+    /* folder yang belum punya git: abu-abu, grup collapse sejajar dengan repo */
+    .tree-plain-group { color: var(--mt); font-size: 11.5px; user-select: none; }
+    .tree-plain-group .tree-plain-ico { filter: grayscale(1); opacity: .6; }
+    .tree-plain-item { cursor: default; color: var(--mt); opacity: .7; font-size: 11.5px; }
+    .tree-plain-item:hover { background: transparent; }
+    .tree-plain-item .tree-plain-ico { filter: grayscale(1); opacity: .6; }
+    /* tombol "Buat repo" di baris folder tanpa git: muncul saat hover / fokus */
+    .tree-plain-item .mk-btn {
+      margin-left: auto; opacity: 0; font-size: 10.5px; padding: 1px 8px;
+      border: 1px solid var(--bd); border-radius: 6px; background: transparent;
+      color: var(--ac2); cursor: pointer; transition: opacity .12s, background .12s;
+    }
+    .tree-plain-item:hover .mk-btn, .tree-plain-item .mk-btn:focus-visible { opacity: 1; }
+    .tree-plain-item .mk-btn:hover { background: rgba(203,166,247,.12); }
+
+    /* ── MODAL: BUAT REPO ── */
+    .nr-backdrop {
+      position: fixed; inset: 0; z-index: 9500; background: rgba(0,0,0,.55);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .nr-modal {
+      width: min(540px, 100%); max-height: calc(100vh - 32px); overflow-y: auto;
+      background: var(--win-bg); border: 1px solid var(--win-bd); border-radius: var(--r);
+      box-shadow: var(--shadow); padding: 18px 20px 16px;
+    }
+    .nr-modal h3 { margin: 0 0 4px; font-size: 15px; color: var(--ac); }
+    .nr-path { font: 11px 'JetBrains Mono', monospace; color: var(--mt); margin-bottom: 14px; word-break: break-all; }
+    .nr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+    .nr-full { grid-column: 1 / -1; }
+    .nr-field label { display: block; font-size: 11px; color: var(--mt); margin-bottom: 4px; }
+    .nr-inp {
+      width: 100%; box-sizing: border-box; background: var(--sf); color: var(--tx);
+      border: 1px solid var(--bd); border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 12.5px;
+    }
+    .nr-inp:focus { outline: none; border-color: var(--ac); }
+    .nr-inp.bad { border-color: var(--er); }
+    .nr-seg { display: flex; border: 1px solid var(--bd); border-radius: 8px; overflow: hidden; }
+    .nr-seg button {
+      flex: 1; padding: 6px 8px; font-size: 12px; background: transparent; color: var(--mt);
+      border: 0; cursor: pointer;
+    }
+    .nr-seg button + button { border-left: 1px solid var(--bd); }
+    .nr-seg button.on { background: rgba(203,166,247,.16); color: var(--ac); font-weight: 600; }
+    .nr-check { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--tx); cursor: pointer; }
+    .nr-check input { accent-color: var(--ac); }
+    .nr-box { border: 1px solid var(--bd); border-radius: 8px; padding: 9px 11px; font-size: 12px; background: var(--sf); }
+    .nr-box.warn { border-color: var(--wa); background: rgba(250,179,135,.08); }
+    .nr-box.err { border-color: var(--er); background: rgba(243,139,168,.08); color: var(--er); }
+    .nr-risk { margin: 6px 0 0; padding: 0; list-style: none; font: 11px 'JetBrains Mono', monospace; }
+    .nr-risk li { padding: 2px 0; }
+    .nr-risk .why { color: var(--mt); font-family: inherit; }
+    .nr-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+    .nr-hint { font-size: 11px; color: var(--mt); margin-top: 3px; }
+    .nr-hint.bad { color: var(--er); }
 
     /* ── REPO DETAIL SUB-VIEWS (branches / log / diff) ── */
     .sub-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
@@ -426,7 +494,7 @@
     .toast-x    { background: transparent; border: none; color: var(--mt); cursor: pointer; font-size: 11px; padding: 0 2px; }
     .toast-x:hover { color: var(--tx); }
     @keyframes toast-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
-    button:disabled { opacity: .55; cursor: wait; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
 
     /* scrollbar */
     ::-webkit-scrollbar { width: 6px; }
@@ -636,10 +704,25 @@
                   <button class="icon-btn" style="font-size:12px" @click.stop="openRepoWin(row.repo)">↗</button>
                 </div>
               </template>
+              <template x-if="row.type === 'plain-group'">
+                <div class="tree-row tree-plain-group" :style="`margin-left:${row.depth*16 + 8}px`" @click="toggleFolder(row)">
+                  <span class="tree-caret" x-text="row.open ? '▾' : '▸'"></span>
+                  <span class="tree-plain-ico" x-text="row.open ? '📂' : '📁'"></span>
+                  <span>Belum ada git</span>
+                  <span style="font-size:11px" x-text="'(' + row.count + ')'"></span>
+                </div>
+              </template>
+              <template x-if="row.type === 'plain'">
+                <div class="tree-row tree-plain-item" :style="`margin-left:${row.depth*16 + 8 + 16}px`" :title="row.path">
+                  <span class="tree-plain-ico">📁</span>
+                  <span x-text="row.name"></span>
+                  <button class="mk-btn" @click.stop="openNewRepo(row)" title="Jadikan repo git dan buat di GitHub">＋ Buat repo</button>
+                </div>
+              </template>
             </div>
           </template>
         </div>
-        <template x-if="filteredRepos().length === 0">
+        <template x-if="treeData().rows.length === 0">
           <div style="color:var(--mt);font-size:13px;padding:30px 0">No repos match filter</div>
         </template>
       </div>
@@ -743,7 +826,7 @@
               <span x-show="win.repo.ahead"  class="tag ok" style="font-size:10px;flex-shrink:0" x-text="'↑'+win.repo.ahead"></span>
               <span x-show="win.repo.behind" class="tag er" style="font-size:10px;flex-shrink:0" x-text="'↓'+win.repo.behind"></span>
               <span style="flex:1"></span>
-              <button class="icon-btn" style="font-size:11px;padding:2px 8px;border:1px solid var(--bd);border-radius:6px;color:var(--tx)" @click.stop="backupNow(win.repo)" :disabled="backingUp[win.repo.path]" x-text="backingUp[win.repo.path] ? '⏳ Backing up…' : '▶ Backup'">▶ Backup</button>
+              <button class="icon-btn" style="font-size:11px;padding:2px 8px;border:1px solid var(--bd);border-radius:6px;color:var(--tx)" @click.stop="backupNow(win.repo)" :disabled="backingUp[win.repo.path]">▶ Backup</button>
               <button class="icon-btn" style="font-size:11px;padding:2px 8px;border:1px solid var(--bd);border-radius:6px;color:var(--tx)" @click.stop="openBkWin(win.repo)">⚙</button>
             </div>
           </template>
@@ -1057,7 +1140,7 @@
                 </div>
                 <div style="display:flex;gap:8px;margin-top:4px">
                   <button class="btn btn-primary" @click="saveBackupSettings(win.repo)" :disabled="saving" x-text="saving ? 'Saving…' : 'Save'">Save</button>
-                  <button class="btn btn-warn"    @click="backupNow(win.repo)" :disabled="backingUp[win.repo.path]" x-text="backingUp[win.repo.path] ? '⏳ Backing up…' : '▶ Backup Now'">▶ Backup Now</button>
+                  <button class="btn btn-warn"    @click="backupNow(win.repo)" :disabled="backingUp[win.repo.path]">▶ Backup Now</button>
                 </div>
               </div>
 
@@ -1081,15 +1164,32 @@
                     <input type="text" x-model="win.repo.backup.fixedTime" placeholder="03:00" style="width:80px">
                   </div>
                 </div>
-                <div class="bk-section">
+                <div class="bk-section" x-effect="refreshNextRun(win.repo)">
                   <h4>Next Run</h4>
-                  <div style="font-size:12px;color:var(--mt)">
-                    <span x-show="win.repo.backup.schedType === 'interval'">
-                      Every <strong x-text="win.repo.backup.intervalHours"></strong>h — next run ~<strong>12:00</strong>
-                    </span>
-                    <span x-show="win.repo.backup.schedType === 'fixed'">
-                      Daily at <strong x-text="win.repo.backup.fixedTime"></strong>
-                    </span>
+                  <div style="font-size:12px;color:var(--mt);line-height:1.7">
+                    <template x-if="!win.repo.backup.enabled">
+                      <div>Auto-backup repo ini nonaktif, jadi tidak ada jadwal. Aktifkan di tab Config.</div>
+                    </template>
+                    <template x-if="win.repo.backup.enabled && !nextRun[win.repo.path]">
+                      <div>Menghitung…</div>
+                    </template>
+                    <template x-if="win.repo.backup.enabled && nextRun[win.repo.path]">
+                      <div>
+                        <div>
+                          <span x-text="win.repo.backup.schedType === 'fixed' ? 'Setiap hari pukul ' + win.repo.backup.fixedTime : 'Setiap ' + win.repo.backup.intervalHours + ' jam'"></span>
+                        </div>
+                        <template x-if="nextRun[win.repo.path].due">
+                          <div style="color:var(--wa)">Sudah jatuh tempo — jalan pada pengecekan scheduler berikutnya (maks ±1 menit).</div>
+                        </template>
+                        <template x-if="!nextRun[win.repo.path].due">
+                          <div>Backup berikutnya: <strong x-text="fmtTime(nextRun[win.repo.path].next)"></strong>
+                            <span x-text="'(' + relTime(nextRun[win.repo.path].next) + ')'"></span></div>
+                        </template>
+                        <div>Auto-backup terakhir:
+                          <strong x-text="nextRun[win.repo.path].last ? fmtTime(nextRun[win.repo.path].last) : 'belum pernah'"></strong></div>
+                        <div style="font-size:11px">Scheduler tetap jalan saat window ditutup. Keluar total lewat ikon Griyagit di system tray (klik kanan → Keluar). Perubahan jadwal baru berlaku setelah Save.</div>
+                      </div>
+                    </template>
                   </div>
                 </div>
                 <div style="display:flex;gap:8px;margin-top:4px">
@@ -1126,6 +1226,154 @@
 
 </div><!-- /app -->
 
+<!-- ══ MODAL: BUAT REPO DARI FOLDER ══ -->
+<div class="nr-backdrop" x-show="newRepo.open" x-cloak style="display:none"
+     @keydown.escape.window="newRepo.open && closeNewRepo()" @mousedown.self="closeNewRepo()">
+  <div class="nr-modal" role="dialog" aria-modal="true" aria-label="Buat repo">
+    <h3>Buat repo</h3>
+    <div class="nr-path" x-text="newRepo.path"></div>
+
+    <div class="nr-field nr-full" style="margin-bottom:10px">
+      <label>Tujuan</label>
+      <div class="nr-seg">
+        <button type="button" :class="newRepo.form.provider === 'github' && 'on'"
+                :disabled="newRepo.busy" @click="setNewRepoProvider('github')">GitHub</button>
+        <button type="button" :class="newRepo.form.provider === 'remote' && 'on'"
+                :disabled="newRepo.busy" @click="setNewRepoProvider('remote')">URL remote</button>
+      </div>
+    </div>
+
+    <!-- gh belum siap: tanpa ini form GitHub tidak bisa dipakai -->
+    <template x-if="newRepo.form.provider === 'github' && newRepo.ownersError">
+      <div class="nr-box err" style="margin-bottom:10px">
+        <div x-text="newRepo.ownersError"></div>
+        <button class="btn btn-ghost" style="margin-top:8px" @click="loadOwners(true)">Coba lagi</button>
+      </div>
+    </template>
+    <template x-if="newRepo.form.provider === 'github' && newRepo.ownersLoading && !newRepo.owners">
+      <div class="nr-hint" style="margin-bottom:10px">Memuat akun GitHub…</div>
+    </template>
+
+    <div class="nr-grid" x-show="newRepo.form.provider === 'remote' || newRepo.owners">
+      <template x-if="newRepo.form.provider === 'github'">
+      <div class="nr-field">
+        <label>Pemilik</label>
+        <select class="nr-inp" x-model="newRepo.form.owner">
+          <template x-for="o in ownerChoices()" :key="o.value">
+            <option :value="o.value" :selected="o.value === newRepo.form.owner" x-text="o.label"></option>
+          </template>
+        </select>
+        <div class="nr-hint bad" x-show="newRepo.owners && newRepo.owners.orgsError"
+             x-text="'Daftar organisasi gagal dimuat: ' + (newRepo.owners ? newRepo.owners.orgsError : '')"></div>
+      </div>
+      </template>
+      <template x-if="newRepo.form.provider === 'github'">
+      <div class="nr-field">
+        <label>Nama repo</label>
+        <input class="nr-inp" :class="nameError() && 'bad'" x-model="newRepo.form.name" spellcheck="false"
+               @keydown.enter.prevent="canCreateRepo() && submitNewRepo()">
+        <div class="nr-hint bad" x-show="nameError()" x-text="nameError()"></div>
+      </div>
+      </template>
+
+      <template x-if="newRepo.form.provider === 'github'">
+      <div class="nr-field nr-full">
+        <label>Deskripsi (opsional)</label>
+        <input class="nr-inp" x-model="newRepo.form.description" @keydown.enter.prevent="canCreateRepo() && submitNewRepo()">
+      </div>
+      </template>
+
+      <template x-if="newRepo.form.provider === 'github'">
+      <div class="nr-field">
+        <label>Visibilitas</label>
+        <div class="nr-seg">
+          <button type="button" :class="newRepo.form.private && 'on'" @click="newRepo.form.private = true">🔒 Privat</button>
+          <button type="button" :class="!newRepo.form.private && 'on'" @click="newRepo.form.private = false">🌐 Publik</button>
+        </div>
+      </div>
+      </template>
+      <template x-if="newRepo.form.provider === 'github'">
+      <div class="nr-field">
+        <label>Protokol remote</label>
+        <div class="nr-seg">
+          <button type="button" :class="newRepo.form.protocol === 'ssh' && 'on'" @click="newRepo.form.protocol = 'ssh'">SSH</button>
+          <button type="button" :class="newRepo.form.protocol === 'https' && 'on'" @click="newRepo.form.protocol = 'https'">HTTPS</button>
+        </div>
+      </div>
+      </template>
+
+      <template x-if="newRepo.form.provider === 'remote'">
+      <div class="nr-field nr-full">
+        <label>URL remote (repo kosong, sudah dibuat sebelumnya)</label>
+        <input class="nr-inp" :class="remoteUrlError() && 'bad'" x-model="newRepo.form.remoteUrl" spellcheck="false"
+               placeholder="git@gitlab.com:grup/proj.git atau https://…"
+               @keydown.enter.prevent="canCreateRepo() && submitNewRepo()">
+        <div class="nr-hint bad" x-show="newRepo.form.remoteUrl && remoteUrlError()" x-text="remoteUrlError()"></div>
+        <div class="nr-hint" x-show="!newRepo.form.remoteUrl">Buat repo kosong dulu di GitLab, Bitbucket, Gitea, atau server lain, lalu tempel URL-nya di sini.</div>
+      </div>
+      </template>
+
+      <div class="nr-field">
+        <label>Branch awal</label>
+        <input class="nr-inp" x-model="newRepo.form.branch" spellcheck="false" @keydown.enter.prevent="canCreateRepo() && submitNewRepo()">
+      </div>
+      <div class="nr-field">
+        <label>Pesan commit pertama</label>
+        <input class="nr-inp" x-model="newRepo.form.commitMessage" @keydown.enter.prevent="canCreateRepo() && submitNewRepo()">
+      </div>
+
+      <div class="nr-field nr-full">
+        <label class="nr-check" style="color:var(--tx);font-size:12px;margin:0">
+          <input type="checkbox" x-model="newRepo.form.addGitignore" @change="refreshNewRepoPreview()"
+                 :disabled="newRepo.preview && newRepo.preview.hasGitignore">
+          <span x-text="newRepo.preview && newRepo.preview.hasGitignore
+                  ? 'Folder ini sudah punya .gitignore (dipakai apa adanya)'
+                  : 'Buatkan .gitignore standar (node_modules, .env, dist, dll)'"></span>
+        </label>
+      </div>
+    </div>
+
+    <!-- pratinjau isi commit pertama + peringatan file berisiko -->
+    <div style="margin-top:12px" x-show="newRepo.form.provider === 'remote' || newRepo.owners">
+      <div class="nr-hint" x-show="newRepo.previewLoading">Memeriksa isi folder…</div>
+      <div class="nr-box err" x-show="newRepo.previewError" x-text="newRepo.previewError"></div>
+      <template x-if="newRepo.preview && !newRepo.previewLoading">
+        <div>
+          <div class="nr-hint" x-text="newRepo.preview.files + ' file akan masuk commit pertama'"></div>
+          <template x-if="newRepo.preview.riskyTotal > 0">
+            <div class="nr-box warn" style="margin-top:8px">
+              <div style="font-weight:600;color:var(--wa)"
+                   x-text="newRepo.preview.riskyTotal + ' hal perlu dicek sebelum di-push'"></div>
+              <ul class="nr-risk">
+                <template x-for="r in newRepo.preview.risky" :key="r.path">
+                  <li><span x-text="r.path"></span> <span class="why" x-text="'— ' + r.reason"></span></li>
+                </template>
+                <li class="why" x-show="newRepo.preview.riskyTotal > newRepo.preview.risky.length"
+                    x-text="'…dan ' + (newRepo.preview.riskyTotal - newRepo.preview.risky.length) + ' lainnya'"></li>
+              </ul>
+              <label class="nr-check" style="margin-top:9px">
+                <input type="checkbox" x-model="newRepo.ack">
+                <span>Sudah saya cek, tetap lanjut</span>
+              </label>
+            </div>
+          </template>
+        </div>
+      </template>
+      <div class="nr-box warn" style="margin-top:8px" x-show="newRepo.form.provider === 'github' && newRepo.owners && !newRepo.form.private">
+        Repo <b>publik</b>: siapa saja bisa melihat seluruh isi folder ini.
+      </div>
+    </div>
+
+    <div class="nr-box err" style="margin-top:10px;white-space:pre-wrap" x-show="newRepo.error" x-text="newRepo.error"></div>
+
+    <div class="nr-actions">
+      <button class="btn btn-ghost" @click="closeNewRepo()" :disabled="newRepo.busy">Batal</button>
+      <button class="btn btn-primary" @click="submitNewRepo()" :disabled="!canCreateRepo()"
+              x-text="newRepo.busy ? 'Membuat & push…' : 'Buat & push'">Buat & push</button>
+    </div>
+  </div>
+</div>
+
 <!-- ══ TOASTS ══ -->
 <div id="toast-stack">
   <template x-for="t in toasts" :key="t.id">
@@ -1151,6 +1399,23 @@
   </button>
 </div>
 
+<!-- ══ BADGE VERSI / LAST BUILD (muncul hanya kalau channel bukan release) ══ -->
+<template x-if="buildInfo && buildInfo.showBadge">
+  <div id="build-badge" :title="'Build: ' + buildInfo.buildTime + (buildInfo.commit ? '\nCommit: ' + buildInfo.commit : '') + '\nChannel: ' + buildInfo.channel">
+    <span class="bb-ver" x-text="'v' + buildInfo.version"></span>
+    <span class="bb-tag" x-text="buildInfo.channel"></span>
+    <span class="bb-sep">·</span>
+    <span>build <span x-text="buildStamp()"></span></span>
+    <span class="bb-age" x-text="'(' + buildAgo() + ')'"></span>
+    <template x-if="buildInfo.commit">
+      <span style="display:contents">
+        <span class="bb-sep">·</span>
+        <span x-text="buildInfo.commit"></span>
+      </span>
+    </template>
+  </div>
+</template>
+
 <script>
 function app() {
   return {
@@ -1170,7 +1435,8 @@ function app() {
     },
 
     cfg: null,        // config.Config mentah dari backend (sumber kebenaran)
-    repos: [],         // hasil mapping ScanRepos() + cfg.repos, diisi scanRepos()
+    repos: [],         // hasil mapping ScanAll().repos + cfg.repos, diisi scanRepos()
+    folders: [],       // ScanAll().folders: path folder yang belum punya git (tree view)
     loading: false,
     scanError: '',
     backupState: {},   // path -> {status, lastRun, conflictBranch, history[]} — hasil BackupNow() runtime
@@ -1184,6 +1450,19 @@ function app() {
     winCascade: 0,
     dashLog: { entries: [], total: 0, error: '' },   // 10 auto-backup terakhir (dashboard)
     expanded: {},      // folder key -> true/false (tree view)
+    nextRun: {},       // path -> hasil GetNextRun() untuk tab Schedule
+    nextRunTok: {},    // path -> token, buang hasil lama kalau form berubah cepat
+    buildInfo: null,   // hasil GetBuildInfo(): versi, waktu build, commit, channel
+    buildNow: Date.now(), // di-tick tiap menit supaya "x menit lalu" ikut berjalan
+
+    // Modal "Buat repo" untuk folder tanpa git
+    newRepo: {
+      open: false, path: '', busy: false, error: '',
+      owners: null, ownersLoading: false, ownersError: '',   // hasil GetGitHubOwners(), di-cache selama app jalan
+      form: { provider: 'github', owner: '', name: '', description: '', private: true, protocol: 'ssh', branch: 'main', commitMessage: 'Initial commit', addGitignore: true, remoteUrl: '' },
+      preview: null, previewLoading: false, previewError: '', previewTok: 0,
+      ack: false,        // "sudah saya cek" untuk file berisiko
+    },
 
     // ── WINDOW MANAGEMENT ──
     openRepoWin(repo) {
@@ -1376,6 +1655,59 @@ function app() {
       }
       if (lines.length > MAX) out.push({ t: `… ${lines.length - MAX} baris lagi tidak ditampilkan`, c: 'meta' });
       return out;
+    },
+
+    // ── BADGE VERSI / LAST BUILD ──
+    async loadBuildInfo() {
+      try {
+        this.buildInfo = await window.go.main.App.GetBuildInfo();
+      } catch (err) {
+        console.error('GetBuildInfo gagal:', err);
+        return;
+      }
+      setInterval(() => { this.buildNow = Date.now(); }, 60000);
+    },
+    buildStamp() {
+      const d = new Date(this.buildInfo && this.buildInfo.buildTime);
+      if (isNaN(d)) return '?';
+      return d.toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+    },
+    buildAgo() {
+      const t = new Date(this.buildInfo && this.buildInfo.buildTime).getTime();
+      if (isNaN(t)) return 'waktu build tidak diketahui';
+      const m = Math.max(0, Math.floor((this.buildNow - t) / 60000));
+      if (m < 1) return 'baru saja';
+      if (m < 60) return `${m} menit lalu`;
+      const h = Math.floor(m / 60);
+      if (h < 48) return `${h} jam lalu`;
+      return `${Math.floor(h / 24)} hari lalu`;
+    },
+
+    // ── JADWAL: "Next run" dihitung Go dengan aturan yang sama dengan scheduler ──
+    // Semua field form dibaca SEBELUM await supaya x-effect melacaknya dan menghitung ulang saat berubah.
+    async refreshNextRun(repo) {
+      const b = repo.backup;
+      const enabled = !!b.enabled, type = b.schedType, fixed = b.fixedTime;
+      const hours = Number(b.intervalHours) || 6;
+      void b.lastRun; // ikut terhitung ulang setelah ada backup baru
+      if (!enabled) { delete this.nextRun[repo.path]; return; }
+      const tok = (this.nextRunTok[repo.path] = (this.nextRunTok[repo.path] || 0) + 1);
+      try {
+        const r = await window.go.main.App.GetNextRun(repo.path, enabled, type, hours, fixed);
+        if (tok === this.nextRunTok[repo.path]) this.nextRun[repo.path] = r;
+      } catch (err) {
+        console.error('GetNextRun gagal:', err);
+      }
+    },
+    relTime(iso) {
+      const ms = new Date(iso).getTime() - Date.now();
+      if (isNaN(ms)) return '';
+      if (ms <= 0) return 'sekarang';
+      const m = Math.round(ms / 60000);
+      if (m < 60) return `dalam ${m} menit`;
+      const h = Math.floor(m / 60), r = m % 60;
+      if (h < 48) return r ? `dalam ${h} jam ${r} menit` : `dalam ${h} jam`;
+      return `dalam ${Math.round(h / 24)} hari`;
     },
 
     // ── LOG BACKUP: dashboard (10 terakhir) + window "lihat semua" ──
@@ -1638,25 +1970,40 @@ function app() {
 
     // Tree folder bertingkat: prefix folder yang sama di semua repo jadi label root,
     // sisanya jadi folder yang bisa collapse/expand (1 folder = 1 baris).
+    // Di tiap folder, subfolder yang belum punya git ikut tampil sebagai satu grup
+    // collapse abu-abu di bawah repo (urut abjad).
     treeData() {
       const all = this.repos;
       if (!all.length) return { root: '', rows: [], keys: [] };
       const seg = p => p.split('/').filter(Boolean);
-      let common = seg(all[0].path).slice(0, -1);
-      for (const r of all) {
-        const d = seg(r.path).slice(0, -1);
+      // prefix bersama dihitung dari repo DAN folder non-git, supaya folder non-git
+      // di level atas tetap punya tempat di tree
+      const parents = [...all.map(r => seg(r.path).slice(0, -1)), ...this.folders.map(p => seg(p).slice(0, -1))];
+      let common = parents[0];
+      for (const d of parents) {
         let i = 0;
         while (i < common.length && i < d.length && common[i] === d[i]) i++;
         common = common.slice(0, i);
       }
-      const root = { children: {}, repos: [] };
-      for (const r of this.filteredRepos()) {
+      const root = { children: {}, repos: [], plain: [] };
+      const nodeFor = segs => {
         let n = root;
-        for (const s of seg(r.path).slice(common.length, -1)) {
-          n.children[s] = n.children[s] || { name: s, children: {}, repos: [] };
+        for (const s of segs) {
+          n.children[s] = n.children[s] || { name: s, children: {}, repos: [], plain: [] };
           n = n.children[s];
         }
-        n.repos.push(r);
+        return n;
+      };
+      for (const r of this.filteredRepos()) nodeFor(seg(r.path).slice(common.length, -1)).repos.push(r);
+      // filter status (dirty/clean/dll) tidak berlaku untuk folder non-git, jadi disembunyikan;
+      // search mencocokkan nama folder
+      if (this.repoFilt === 'all') {
+        const q = this.repoQ.trim().toLowerCase();
+        for (const p of this.folders) {
+          const s = seg(p), name = s[s.length - 1];
+          if (q && !name.toLowerCase().includes(q)) continue;
+          nodeFor(s.slice(common.length, -1)).plain.push({ path: p, name });
+        }
       }
       // saat search/filter aktif, folder otomatis terbuka (kecuali user menutupnya manual)
       const force = !!this.repoQ.trim() || this.repoFilt !== 'all';
@@ -1676,6 +2023,17 @@ function app() {
         if (visible) {
           for (const r of n.repos.slice().sort((a, b) => byName(a.name, b.name))) {
             rows.push({ type: 'repo', key: 'repo:' + r.id, depth, repo: r });
+          }
+          if (n.plain.length) {
+            // tidak masuk `keys`: "expand semua" tidak ikut membuka grup ini, default-nya tertutup
+            const key = 'plain:' + prefix;
+            const open = this.expanded[key] !== undefined ? this.expanded[key] : force;
+            rows.push({ type: 'plain-group', key, depth, open, count: n.plain.length });
+            if (open) {
+              for (const it of n.plain.slice().sort((a, b) => byName(a.name, b.name))) {
+                rows.push({ type: 'plain', key: 'plain-item:' + it.path, depth, name: it.name, path: it.path });
+              }
+            }
           }
         }
       };
@@ -1728,18 +2086,152 @@ function app() {
       this.loading = true;
       this.scanError = '';
       try {
-        const statuses = await window.go.main.App.ScanRepos();
-        this.repos = (statuses || []).map(s => this.mapStatusToRepo(s));
+        const res = await window.go.main.App.ScanAll();
+        this.repos = (res.repos || []).map(s => this.mapStatusToRepo(s));
+        this.folders = res.folders || [];
         if (notify) this.toast('ok', `Scan selesai: ${this.repos.length} repo ditemukan`);
       } catch (err) {
-        console.error('ScanRepos gagal:', err);
+        console.error('ScanAll gagal:', err);
         this.scanError = 'Scan gagal: ' + err;
         this.toast('er', this.scanError);
       }
       this.loading = false;
     },
 
+    // ── BUAT REPO DARI FOLDER TANPA GIT ──
+    // Isian awal = nilai terakhir yang dipakai (disimpan backend tiap berhasil),
+    // jadi membuat banyak repo berturut-turut cukup: klik, cek, Enter.
+    async openNewRepo(row) {
+      const nr = this.newRepo;
+      nr.path = row.path; nr.error = ''; nr.ack = false; nr.busy = false;
+      nr.preview = null; nr.previewError = '';
+      let d = {}, suggested = row.name;
+      try {
+        [d, suggested] = await Promise.all([
+          window.go.main.App.GetNewRepoDefaults(),
+          window.go.main.App.SuggestRepoName(row.name),
+        ]);
+      } catch (err) {
+        console.error('Gagal ambil default buat repo:', err);
+      }
+      d = d || {};
+      nr.form = {
+        provider: d.provider === 'remote' ? 'remote' : 'github',
+        owner: d.owner || '', name: suggested || row.name, description: '',
+        private: !d.public, protocol: d.protocol || 'ssh', branch: d.branch || 'main',
+        commitMessage: d.commitMessage || 'Initial commit', addGitignore: d.addGitignore !== false,
+        remoteUrl: '',
+      };
+      nr.open = true;
+      if (nr.form.provider === 'github') this.loadOwners();
+      this.refreshNewRepoPreview();
+    },
+    // Ganti tujuan repo (GitHub lewat gh, atau URL remote sendiri untuk
+    // GitLab/Bitbucket/Gitea/dll). Owner GitHub baru dimuat kalau belum pernah.
+    setNewRepoProvider(p) {
+      const nr = this.newRepo;
+      if (nr.busy) return;
+      nr.form.provider = p;
+      if (p === 'github' && !nr.owners && !nr.ownersLoading) this.loadOwners();
+    },
+    closeNewRepo() {
+      const nr = this.newRepo;
+      if (nr.busy) return;            // jangan tutup di tengah proses init/push
+      nr.open = false; nr.previewTok++;
+    },
+    async loadOwners() {
+      const nr = this.newRepo;
+      nr.ownersLoading = true; nr.ownersError = '';
+      try {
+        nr.owners = await window.go.main.App.GetGitHubOwners();
+        // pakai owner terakhir kalau masih tersedia, kalau tidak akun pribadi
+        if (!this.ownerChoices().some(c => c.value === nr.form.owner)) nr.form.owner = nr.owners.login;
+      } catch (err) {
+        nr.owners = null;
+        nr.ownersError = String(err);
+      }
+      nr.ownersLoading = false;
+    },
+    ownerChoices() {
+      const o = this.newRepo.owners;
+      if (!o) return [];
+      return [{ value: o.login, label: o.login + ' (pribadi)' }, ...(o.orgs || []).map(x => ({ value: x, label: x }))];
+    },
+    nameError() {
+      const n = this.newRepo.form.name;
+      if (!n) return 'Nama repo wajib diisi';
+      if (!/^[A-Za-z0-9._-]{1,100}$/.test(n)) return 'Hanya huruf, angka, titik, minus, dan underscore';
+      if (n === '.' || n === '..' || n.toLowerCase().endsWith('.git')) return 'Nama repo tidak valid';
+      return '';
+    },
+    // Validasi ringan di sisi UI untuk provider "remote"; pengecekan penuh
+    // (format URL, apakah remote-nya benar-benar kosong) tetap di backend.
+    remoteUrlError() {
+      const u = this.newRepo.form.remoteUrl.trim();
+      if (!u) return 'URL remote wajib diisi';
+      if (/\s/.test(u)) return 'URL remote tidak boleh mengandung spasi';
+      return '';
+    },
+    async refreshNewRepoPreview() {
+      const nr = this.newRepo;
+      const tok = ++nr.previewTok;      // buang hasil lama kalau checkbox diklik cepat
+      nr.previewLoading = true; nr.previewError = ''; nr.ack = false;
+      try {
+        const pv = await window.go.main.App.PreviewNewRepo(nr.path, nr.form.addGitignore);
+        if (tok !== nr.previewTok) return;
+        pv.risky = pv.risky || [];
+        nr.preview = pv;
+      } catch (err) {
+        if (tok !== nr.previewTok) return;
+        nr.preview = null;
+        nr.previewError = 'Gagal memeriksa folder: ' + err;
+      }
+      nr.previewLoading = false;
+    },
+    // Tombol aktif hanya kalau isi commit sudah diperiksa, dan kalau ada file
+    // berisiko (.env, kunci, node_modules, file besar) user sudah mencentang.
+    canCreateRepo() {
+      const nr = this.newRepo;
+      if (nr.busy) return false;
+      if (!nr.preview || nr.previewLoading) return false;
+      if (nr.preview.riskyTotal > 0 && !nr.ack) return false;
+      if (nr.form.provider === 'remote') return !this.remoteUrlError();
+      if (!nr.owners || !nr.form.owner || this.nameError()) return false;
+      return true;
+    },
+    async submitNewRepo() {
+      const nr = this.newRepo;
+      if (!this.canCreateRepo()) return;
+      nr.busy = true; nr.error = '';
+      const f = nr.form;
+      const payload = {
+        path: nr.path, provider: f.provider,
+        branch: f.branch.trim() || 'main',
+        commitMessage: f.commitMessage.trim() || 'Initial commit', addGitignore: f.addGitignore,
+      };
+      if (f.provider === 'remote') {
+        payload.remoteUrl = f.remoteUrl.trim();
+      } else {
+        payload.owner = f.owner; payload.name = f.name; payload.description = f.description.trim();
+        payload.private = f.private; payload.protocol = f.protocol;
+      }
+      const label = f.provider === 'remote' ? nr.path.split('/').pop() : `${f.owner}/${f.name}`;
+      try {
+        const res = await window.go.main.App.CreateRepoFromFolder(payload);
+        nr.open = false;
+        if (res.warning) this.toast('wa', `${label}: ${res.warning}`, 14000);
+        else this.toast('ok', `${label} dibuat dan di-push` + (res.webUrl ? ` — ${res.webUrl}` : ''), 7000);
+        await this.scanRepos();
+      } catch (err) {
+        // Kegagalan sebelum remote terbentuk sudah di-rollback backend,
+        // jadi form dibiarkan terbuka dan user bisa langsung coba lagi.
+        nr.error = String(err);
+      }
+      nr.busy = false;
+    },
+
     async init() {
+      this.loadBuildInfo(); // tidak di-await: badge tidak boleh menunda load repo
       this.loading = true;
       try {
         this.cfg = await window.go.main.App.GetConfig();

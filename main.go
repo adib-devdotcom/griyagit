@@ -44,6 +44,9 @@ func main() {
 		BackgroundColour: &options.RGBA{R: 18, G: 18, B: 24, A: 1},
 		OnStartup:        app.startup,
 		OnShutdown:       app.shutdown,
+		// Tombol close (🔴) cuma menyembunyikan window; proses dan scheduler
+		// auto-backup tetap jalan. Keluar total lewat ikon system tray (App.Quit).
+		OnBeforeClose: app.beforeClose,
 		Bind: []interface{}{
 			app,
 		},

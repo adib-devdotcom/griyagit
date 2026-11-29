@@ -33,7 +33,13 @@ type Status struct {
 const cmdTimeout = 3 * time.Minute
 
 func run(dir string, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), cmdTimeout)
+	return runTimeout(dir, cmdTimeout, args...)
+}
+
+// runTimeout sama dengan run, tapi dengan batas waktu sendiri (dipakai untuk
+// pengecekan ke jaringan yang tidak boleh membuat UI menggantung lama).
+func runTimeout(dir string, timeout time.Duration, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, "git", args...)
@@ -50,7 +56,7 @@ func run(dir string, args ...string) (string, error) {
 	cmd.Stderr = &out
 	err := cmd.Run()
 	if ctx.Err() == context.DeadlineExceeded {
-		err = fmt.Errorf("git %s timeout setelah %s", args[0], cmdTimeout)
+		err = fmt.Errorf("git %s timeout setelah %s", args[0], timeout)
 	}
 	// PENTING: trim cuma trailing newline, JANGAN strings.TrimSpace() di seluruh blob.
 	// TrimSpace akan menghapus spasi di awal BARIS PERTAMA — dan untuk `git status

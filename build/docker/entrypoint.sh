@@ -7,11 +7,27 @@ TARGET="${1:-all}"
 echo "==> go mod tidy"
 go mod tidy
 
+# Info build yang ditampilkan badge di app (lihat version.go). Channel "dev"
+# (default) menampilkan badge; build rilis pakai APP_CHANNEL=release.
+BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+GIT="git -c safe.directory=/src -C /src"
+COMMIT="$($GIT rev-parse --short HEAD 2>/dev/null || true)"
+if [ -n "$COMMIT" ] && [ -n "$($GIT status --porcelain --untracked-files=no 2>/dev/null)" ]; then
+  COMMIT="${COMMIT}+"
+fi
+LDFLAGS="-X main.Version=${APP_VERSION:-0.1.0} -X main.BuildTime=${BUILD_TIME} -X main.Commit=${COMMIT} -X main.Channel=${APP_CHANNEL:-dev}"
+echo "==> Versi ${APP_VERSION:-0.1.0} | channel ${APP_CHANNEL:-dev} | build ${BUILD_TIME} | commit ${COMMIT:-?}"
+
 build_linux() {
   echo "==> Building Linux (amd64)"
-  wails build -clean -platform linux/amd64 -tags webkit2_41 -o griyagit
+  wails build -clean -platform linux/amd64 -tags webkit2_41 -ldflags "$LDFLAGS" -o griyagit
   mkdir -p dist/linux
   cp build/bin/griyagit dist/linux/griyagit
+  # Docker jalan sebagai root; `wails build -clean` membuat build/bin dengan
+  # izin 700 milik root, sehingga user host tidak bisa masuk. Buka foldernya
+  # dan pastikan binary bisa dieksekusi.
+  chmod 755 build/bin
+  chmod +x build/bin/griyagit dist/linux/griyagit
 
   echo "==> Packaging .deb via nfpm"
   VERSION="${APP_VERSION:-0.1.0}" nfpm package \
@@ -95,7 +111,7 @@ build_appimage() {
 build_windows() {
   echo "==> Building Windows (amd64, cross-compile via mingw)"
   CC=x86_64-w64-mingw32-gcc CXX=x86_64-w64-mingw32-g++ \
-    wails build -clean -platform windows/amd64 -nsis -o griyagit.exe
+    wails build -clean -platform windows/amd64 -nsis -ldflags "$LDFLAGS" -o griyagit.exe
   mkdir -p dist/windows
   cp build/bin/griyagit.exe dist/windows/ 2>/dev/null || true
   cp build/bin/*-installer.exe dist/windows/ 2>/dev/null || true

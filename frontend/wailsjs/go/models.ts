@@ -97,6 +97,28 @@ export namespace config {
 	        this.conflictPrefix = source["conflictPrefix"];
 	    }
 	}
+	export class NewRepoDefaults {
+	    owner: string;
+	    public: boolean;
+	    protocol: string;
+	    branch: string;
+	    commitMessage: string;
+	    addGitignore: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new NewRepoDefaults(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.owner = source["owner"];
+	        this.public = source["public"];
+	        this.protocol = source["protocol"];
+	        this.branch = source["branch"];
+	        this.commitMessage = source["commitMessage"];
+	        this.addGitignore = source["addGitignore"];
+	    }
+	}
 	export class RepoConfig {
 	    path: string;
 	    backup: BackupConfig;
@@ -135,6 +157,7 @@ export namespace config {
 	    repos: Record<string, RepoConfig>;
 	    notifySuccess: boolean;
 	    notifyFailure: boolean;
+	    newRepo?: NewRepoDefaults;
 	
 	    static createFrom(source: any = {}) {
 	        return new Config(source);
@@ -147,6 +170,7 @@ export namespace config {
 	        this.repos = this.convertValues(source["repos"], RepoConfig, true);
 	        this.notifySuccess = source["notifySuccess"];
 	        this.notifyFailure = source["notifyFailure"];
+	        this.newRepo = this.convertValues(source["newRepo"], NewRepoDefaults);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -167,6 +191,7 @@ export namespace config {
 		    return a;
 		}
 	}
+	
 
 }
 
@@ -322,6 +347,20 @@ export namespace git {
 	        this.binary = source["binary"];
 	    }
 	}
+	export class RiskItem {
+	    path: string;
+	    reason: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RiskItem(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.reason = source["reason"];
+	    }
+	}
 	export class Status {
 	    path: string;
 	    name: string;
@@ -354,6 +393,63 @@ export namespace git {
 	        this.error = source["error"];
 	    }
 	}
+	export class UntrackedPreview {
+	    files: number;
+	    risky: RiskItem[];
+	    riskyTotal: number;
+	    hasGitignore: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new UntrackedPreview(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.files = source["files"];
+	        this.risky = this.convertValues(source["risky"], RiskItem);
+	        this.riskyTotal = source["riskyTotal"];
+	        this.hasGitignore = source["hasGitignore"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
+export namespace github {
+	
+	export class Owners {
+	    login: string;
+	    orgs: string[];
+	    orgsError?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Owners(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.login = source["login"];
+	        this.orgs = source["orgs"];
+	        this.orgsError = source["orgsError"];
+	    }
+	}
 
 }
 
@@ -380,6 +476,124 @@ export namespace main {
 	        this.message = source["message"];
 	        this.timestamp = source["timestamp"];
 	    }
+	}
+	export class BuildInfo {
+	    version: string;
+	    buildTime: string;
+	    commit: string;
+	    channel: string;
+	    showBadge: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new BuildInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.version = source["version"];
+	        this.buildTime = source["buildTime"];
+	        this.commit = source["commit"];
+	        this.channel = source["channel"];
+	        this.showBadge = source["showBadge"];
+	    }
+	}
+	export class CreateRepoRequest {
+	    path: string;
+	    owner: string;
+	    name: string;
+	    description: string;
+	    private: boolean;
+	    protocol: string;
+	    branch: string;
+	    commitMessage: string;
+	    addGitignore: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new CreateRepoRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.owner = source["owner"];
+	        this.name = source["name"];
+	        this.description = source["description"];
+	        this.private = source["private"];
+	        this.protocol = source["protocol"];
+	        this.branch = source["branch"];
+	        this.commitMessage = source["commitMessage"];
+	        this.addGitignore = source["addGitignore"];
+	    }
+	}
+	export class CreateRepoResult {
+	    path: string;
+	    webUrl: string;
+	    remote: string;
+	    pushed: boolean;
+	    warning?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new CreateRepoResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.webUrl = source["webUrl"];
+	        this.remote = source["remote"];
+	        this.pushed = source["pushed"];
+	        this.warning = source["warning"];
+	    }
+	}
+	export class NextRunResult {
+	    next: string;
+	    last: string;
+	    due: boolean;
+	    enabled: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new NextRunResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.next = source["next"];
+	        this.last = source["last"];
+	        this.due = source["due"];
+	        this.enabled = source["enabled"];
+	    }
+	}
+	export class ScanResult {
+	    repos: git.Status[];
+	    folders: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ScanResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.repos = this.convertValues(source["repos"], git.Status);
+	        this.folders = source["folders"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 
 }

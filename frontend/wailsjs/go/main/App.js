@@ -6,12 +6,20 @@ export function BackupNow(arg1) {
   return window['go']['main']['App']['BackupNow'](arg1);
 }
 
+export function CreateRepoFromFolder(arg1) {
+  return window['go']['main']['App']['CreateRepoFromFolder'](arg1);
+}
+
 export function GetBackupHistory(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['GetBackupHistory'](arg1, arg2, arg3, arg4);
 }
 
 export function GetBranches(arg1) {
   return window['go']['main']['App']['GetBranches'](arg1);
+}
+
+export function GetBuildInfo() {
+  return window['go']['main']['App']['GetBuildInfo']();
 }
 
 export function GetChangedFiles(arg1) {
@@ -30,6 +38,18 @@ export function GetFileDiff(arg1, arg2, arg3) {
   return window['go']['main']['App']['GetFileDiff'](arg1, arg2, arg3);
 }
 
+export function GetGitHubOwners() {
+  return window['go']['main']['App']['GetGitHubOwners']();
+}
+
+export function GetNewRepoDefaults() {
+  return window['go']['main']['App']['GetNewRepoDefaults']();
+}
+
+export function GetNextRun(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['main']['App']['GetNextRun'](arg1, arg2, arg3, arg4, arg5);
+}
+
 export function GetRecentCommits(arg1, arg2) {
   return window['go']['main']['App']['GetRecentCommits'](arg1, arg2);
 }
@@ -38,10 +58,26 @@ export function GetRepoStatus(arg1) {
   return window['go']['main']['App']['GetRepoStatus'](arg1);
 }
 
+export function PreviewNewRepo(arg1, arg2) {
+  return window['go']['main']['App']['PreviewNewRepo'](arg1, arg2);
+}
+
+export function Quit() {
+  return window['go']['main']['App']['Quit']();
+}
+
 export function SaveConfig(arg1) {
   return window['go']['main']['App']['SaveConfig'](arg1);
 }
 
+export function ScanAll() {
+  return window['go']['main']['App']['ScanAll']();
+}
+
 export function ScanRepos() {
   return window['go']['main']['App']['ScanRepos']();
+}
+
+export function SuggestRepoName(arg1) {
+  return window['go']['main']['App']['SuggestRepoName'](arg1);
 }

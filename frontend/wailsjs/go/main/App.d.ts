@@ -4,12 +4,17 @@ import {main} from '../models';
 import {backup} from '../models';
 import {git} from '../models';
 import {config} from '../models';
+import {github} from '../models';
 
 export function BackupNow(arg1:string):Promise<main.BackupResult>;
+
+export function CreateRepoFromFolder(arg1:main.CreateRepoRequest):Promise<main.CreateRepoResult>;
 
 export function GetBackupHistory(arg1:number,arg2:number,arg3:string,arg4:string):Promise<backup.HistoryPage>;
 
 export function GetBranches(arg1:string):Promise<Array<git.BranchInfo>>;
+
+export function GetBuildInfo():Promise<main.BuildInfo>;
 
 export function GetChangedFiles(arg1:string):Promise<git.ChangedFiles>;
 
@@ -19,10 +24,24 @@ export function GetConfig():Promise<config.Config>;
 
 export function GetFileDiff(arg1:string,arg2:string,arg3:boolean):Promise<git.FileDiff>;
 
+export function GetGitHubOwners():Promise<github.Owners>;
+
+export function GetNewRepoDefaults():Promise<config.NewRepoDefaults>;
+
+export function GetNextRun(arg1:string,arg2:boolean,arg3:string,arg4:number,arg5:string):Promise<main.NextRunResult>;
+
 export function GetRecentCommits(arg1:string,arg2:number):Promise<Array<git.CommitInfo>>;
 
 export function GetRepoStatus(arg1:string):Promise<git.Status>;
 
+export function PreviewNewRepo(arg1:string,arg2:boolean):Promise<git.UntrackedPreview>;
+
+export function Quit():Promise<void>;
+
 export function SaveConfig(arg1:config.Config):Promise<void>;
 
+export function ScanAll():Promise<main.ScanResult>;
+
 export function ScanRepos():Promise<Array<git.Status>>;
+
+export function SuggestRepoName(arg1:string):Promise<string>;

@@ -9,6 +9,9 @@ services:
       - go-cache:/go
     environment:
       - APP_VERSION=1.0.1
+      # "dev" (default) = badge versi/last build tampil di app.
+      # Build rilis: APP_CHANNEL=release docker compose run --rm builder linux
+      - APP_CHANNEL=${APP_CHANNEL:-dev}
     # Contoh pakai:
     #   docker compose run --rm builder linux   (default — fokus saat ini)
     #   docker compose run --rm builder windows (TODO, belum aktif di-maintain)

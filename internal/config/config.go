@@ -26,12 +26,27 @@ type RepoConfig struct {
 	Backup BackupConfig `json:"backup"`
 }
 
+// NewRepoDefaults adalah isian awal form "Buat repo" untuk folder yang belum
+// punya git. Diperbarui otomatis setiap kali sebuah repo berhasil dibuat, jadi
+// membuat banyak repo berturut-turut tidak perlu mengubah isian lagi.
+type NewRepoDefaults struct {
+	Provider      string `json:"provider"` // "github" (buat lewat gh) | "remote" (URL remote sendiri)
+	Owner         string `json:"owner"`
+	Public        bool   `json:"public"`   // false = privat (aman kalau field hilang)
+	Protocol      string `json:"protocol"` // "ssh" | "https"
+	Branch        string `json:"branch"`
+	CommitMessage string `json:"commitMessage"`
+	AddGitignore  bool   `json:"addGitignore"`
+}
+
 type Config struct {
 	ScanPaths      []string                `json:"scanPaths"`
 	Defaults       BackupConfig            `json:"defaults"`
 	Repos          map[string]RepoConfig   `json:"repos"` // key: repo path
 	NotifySuccess  bool                    `json:"notifySuccess"`
 	NotifyFailure  bool                    `json:"notifyFailure"`
+	// nil = belum pernah membuat repo; pakai nilai bawaan (lihat resolveNewRepoDefaults).
+	NewRepo *NewRepoDefaults `json:"newRepo,omitempty"`
 }
 
 func Default() Config {
