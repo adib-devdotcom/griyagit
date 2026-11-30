@@ -26,7 +26,7 @@ This release adds creating repos straight from the app, keeps backups running in
 | Arch, Manjaro, EndeavourOS | `griyagit-1.1.0-1-x86_64.pkg.tar.zst` | `sudo pacman -U griyagit-1.1.0-1-x86_64.pkg.tar.zst` |
 | Any distro (portable) | `griyagit-1.1.0-x86_64.AppImage` | `chmod +x griyagit-1.1.0-x86_64.AppImage && ./griyagit-1.1.0-x86_64.AppImage` |
 
-The native packages depend on GTK 3 and WebKitGTK 4.1 (installed automatically by your package manager). The AppImage bundles WebKitGTK, so it needs no extra dependencies beyond a standard desktop (GTK stack, fontconfig, X11/Wayland).
+The native packages depend on GTK 3 and WebKitGTK 4.1 (installed automatically by your package manager). The AppImage bundles WebKitGTK, so it needs no extra dependencies beyond a standard desktop (GTK stack, fontconfig, X11/Wayland, and the Mesa/GPU libraries every desktop already has).
 
 Verify downloads with `sha256sum -c SHA256SUMS.txt`.
 
@@ -39,7 +39,7 @@ Install the new package over the old one. Your existing `config.json` keeps work
 - The tray icon needs a panel that supports StatusNotifierItem (KDE Plasma does; GNOME needs the AppIndicator extension). Without a tray, closing the window just hides it: open Griyagit again to bring it back, and quit with `pkill griyagit`.
 - Griyagit does not register itself to start at login yet; `--minimized` is there so you can add it to your desktop's autostart yourself.
 - The History tab inside a repo's Backup Settings still shows the current session only; the dashboard log is the persistent one.
-- The AppImage was smoke-tested on a clean Fedora environment with no WebKitGTK installed. Other distros are untested, so please open an issue if it fails to launch.
+- The AppImage was smoke-tested for this release in a clean Fedora container with no WebKitGTK installed (headless, under Xvfb): it starts and keeps running. It needs `libGLESv2`, which any desktop with Mesa or GPU drivers already has; without it WebKit aborts at startup. Other distros are untested, so please open an issue if it fails to launch.
 
 ### Testing
 56 automated tests (`go test ./...`, up from 12) that only run against temporary repositories and never touch real ones. The create-repo and push flows are tested with local bare repositories standing in for GitHub and for custom remotes.
