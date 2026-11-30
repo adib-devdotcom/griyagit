@@ -28,13 +28,34 @@ Lihat [plan.md](./plan.md) untuk detail arsitektur dan roadmap.
 
 ### Fitur pendukung
 
+- **Buat repo dari folder tanpa git** — folder yang belum punya `.git` muncul
+  di tree view; klik **＋ Buat repo** lalu pilih tujuan: **GitHub** (dibuat
+  lewat [GitHub CLI](https://cli.github.com) `gh`, pilih pemilik, nama,
+  visibilitas, SSH/HTTPS) atau **URL remote sendiri** (GitLab, Bitbucket,
+  Gitea, atau server git apa pun; buat repo kosongnya dulu, tempel URL-nya).
+  Griyagit menjalankan init, commit pertama, pasang remote, dan push.
+  Sebelum push ada pratinjau file yang akan masuk dan peringatan untuk
+  `.env`, kunci, `node_modules`, serta file besar; kalau ada langkah yang
+  gagal, perubahan di folder dibatalkan.
+- **Tetap jalan di background** — tombol close hanya menyembunyikan window
+  supaya jadwal auto-backup terus berjalan. Ikon system tray (Linux) untuk
+  membuka window atau keluar; hanya satu instance yang berjalan, dan
+  `griyagit --minimized` memulai app dalam keadaan tersembunyi.
+- **History backup persisten** — dashboard menampilkan 10 auto-backup
+  terakhir, "Lihat semua" membuka log berpaginasi dengan filter
+  Auto/Manual/Semua.
+- **Detail repo: Branches, Log, Diff** — branch lokal dan remote beserta
+  ahead/behind, riwayat commit berpaginasi, dan diff per file (read-only).
+- **Tree view berfolder** — folder bersarang yang bisa dibuka-tutup, otomatis
+  terbuka saat search/filter.
 - **Settings** — tambah/hapus folder scan path dan atur jadwal backup;
-  perubahan langsung tersimpan ke config dan memicu rescan.
+  perubahan langsung tersimpan ke config dan memicu rescan. Tab Schedule
+  menampilkan jadwal berikutnya.
 - **Konfigurasi persisten** — pengaturan tetap ada setelah app ditutup.
 - **Paket Linux lengkap** — `.deb`, `.rpm`, Arch (`.pkg.tar.zst`), dan
   AppImage, lengkap dengan desktop entry dan ikon sehingga muncul di app
   launcher.
-- **Dibuat dengan test** — 12 test otomatis (`go test ./...`) yang hanya
+- **Dibuat dengan test** — 56 test otomatis (`go test ./...`) yang hanya
   berjalan di repo sementara (`t.TempDir()`), tidak pernah menyentuh repo
   aslimu.
 
@@ -140,6 +161,11 @@ jadi setelah build jalankan `chown` ke user kamu.
 
 ### Platform & distribusi
 
+- [ ] **Jalankan otomatis saat login (autostart).** Flag `--minimized` dan
+      tray sudah ada; yang belum ada tombol di Settings untuk menyalakannya.
+      Rencana: pada Linux tulis/hapus `~/.config/autostart/griyagit.desktop`
+      (standar XDG) dengan `Exec=... --minimized`; untuk AppImage pakai
+      `$APPIMAGE` sebagai path-nya.
 - [ ] **Build otomatis via GitHub Actions** — bangun semua paket Linux tiap
       tag dan attach otomatis ke Release.
 - [ ] **Windows build** — cross-compile via mingw dari Docker (`docker compose

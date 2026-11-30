@@ -198,7 +198,7 @@ await window.go.main.App.BackupNow(repoId)
 - [x] 2.3 `internal/git` — status/pull/commit/push via `os/exec` **[REAL]**
 - [x] 2.4 `internal/config` — baca/tulis config.json per-OS **[REAL]**
 - [x] 2.5 `app.go` — expose `ScanRepos`, `GetRepoStatus`, `GetConfig`, `SaveConfig`, `BackupNow` ke frontend **[REAL]**
-- [ ] 2.6 `internal/backup` — scheduler jalan di background (`time.Ticker` per repo, interval/fixed time) **[BELUM ADA]**
+- [x] 2.6 `internal/backup` — scheduler jalan di background (interval/fixed time) **[REAL, v1.0.1]**
 - [ ] 2.7 Desktop notification (sukses/gagal backup) via `beeep` atau native **[BELUM ADA]**
 
 ### Phase 3 — Build & Packaging ✅ DONE (Linux) · Windows/macOS → lihat TODO di README.md
@@ -216,7 +216,7 @@ await window.go.main.App.BackupNow(repoId)
 - [x] 4.2 Repo Detail window → commits dari `GetRecentCommits(path)` real, bukan object statis **[REAL]**
 - [x] 4.3 Backup Settings tab Config/Schedule → baca/tulis `GetConfig()`/`SaveConfig()` beneran **[REAL]**
 - [x] 4.4 Tombol "Backup Now" → panggil `BackupNow(path)` asli, update status/history dari `BackupResult` **[REAL]**
-- [ ] 4.5 Settings page (tombol +/- scan paths) → masih ubah state lokal saja, belum manggil `SaveConfig()` **[BELUM]**
+- [x] 4.5 Settings page (tombol +/- scan paths) → memanggil `SaveConfig()` + rescan otomatis **[REAL, v1.0.1]**
 - [ ] 4.6 Loading spinner di UI saat scan (state `loading`/`scanError` sudah ada di JS, tapi belum ada elemen UI yang nampilin) **[BELUM]**
 
 ### Phase 4.5 — Testing ✅ Integration test pertama (test repo, bukan repo asli)
@@ -227,14 +227,26 @@ await window.go.main.App.BackupNow(repoId)
   - `BackupNow` clean push ✅, skip-if-clean ✅
   - Dokumentasi known-gap: pull conflict asli belum fallback ke branch baru (lihat 4.8)
 - [x] 4.8 **Bug ditemukan & DIPERBAIKI** lewat testing: `internal/git.run()` pakai `strings.TrimSpace()` ke seluruh output `git status --porcelain`, yang menghapus spasi kolom status di **baris pertama** → file "modified belum di-stage" bisa salah kehitung sebagai "staged" kalau kebetulan jadi baris pertama di output. Fix: trim cuma trailing newline (`strings.TrimRight(out, "\r\n")`). Regression test: `TestGetStatus_DirtyDetection`.
-- [ ] 4.9 **Known gap (belum diperbaiki):** `BackupNow` cuma fallback ke branch backup baru kalau tahap **push** yang gagal. Kalau `git pull` sendiri gagal karena merge conflict asli (baris sama diubah di kedua sisi), backup langsung gagal total dengan error mentah — belum ada fallback. Perlu: deteksi conflict dari `git pull`, `git merge --abort`, lalu commit+push ke branch backup baru (sama seperti alur push-conflict).
+- [x] 4.9 **Known gap (DIPERBAIKI di v1.0.1, fallback pull-conflict ke branch backup):** `BackupNow` cuma fallback ke branch backup baru kalau tahap **push** yang gagal. Kalau `git pull` sendiri gagal karena merge conflict asli (baris sama diubah di kedua sisi), backup langsung gagal total dengan error mentah — belum ada fallback. Perlu: deteksi conflict dari `git pull`, `git merge --abort`, lalu commit+push ke branch backup baru (sama seperti alur push-conflict).
 
-### Phase 5 — Fitur Lanjutan ❌ BELUM MULAI
-- [ ] 5.1 Scheduler per-repo jalan otomatis di background (bukan cuma manual klik)
-- [ ] 5.2 History backup per repo tersimpan persisten (bukan cuma session)
+### Phase 5 — Fitur Lanjutan 🚧 SEBAGIAN
+- [x] 5.1 Scheduler per-repo jalan otomatis di background (bukan cuma manual klik) **[REAL, v1.0.1]**
+- [x] 5.2 History backup tersimpan persisten (`backup_history.jsonl`, maks 5000 entri; dashboard + window log berpaginasi) **[REAL, v1.1.0]** — tab History di Backup Settings masih per sesi
 - [ ] 5.3 Finalisasi commit message template syntax (`{branch}`, `{timestamp}` — sudah ada di kode, belum ada validasi/preview real-time dari backend)
 - [ ] 5.4 Notifikasi desktop (sukses/gagal)
 - [ ] 5.5 Auto-update app (opsional)
+
+
+### Phase 6 — v1.1.0 ✅ DONE (Linux)
+- [x] 6.1 Buat repo dari folder tanpa git — tujuan GitHub (`gh`) atau URL remote sendiri, pratinjau file berisiko, rollback kalau gagal **[REAL]**
+- [x] 6.2 Jalan di background: close = hide, system tray (Linux), single instance, flag `--minimized` **[REAL]**
+- [x] 6.3 Window detail repo: tab Branches / Log / Diff (read-only) **[REAL]**
+- [x] 6.4 Tree view berfolder bersarang + scanner mengenali folder tanpa git dan git worktree/submodule **[REAL]**
+- [x] 6.5 Pratinjau jadwal berikutnya di tab Schedule **[REAL]**
+- [x] 6.6 Perintah git: timeout 3 menit, tanpa prompt interaktif, SSH batch mode **[REAL]**
+- [x] 6.7 Badge versi/waktu build (channel `dev`; disembunyikan di build `release`) **[REAL]**
+- [ ] 6.8 Autostart saat login (toggle di Settings → `~/.config/autostart/griyagit.desktop`) — direncanakan, belum dikerjakan
+- [ ] 6.9 Notifikasi desktop sukses/gagal backup — flag sudah ada di config, belum ada implementasi
 
 ### Ringkasan Singkat
 | Bagian | Status |
@@ -242,7 +254,8 @@ await window.go.main.App.BackupNow(repoId)
 | UI/Wireframe | ✅ Selesai |
 | Backend logic (scan, git, config) | ✅ **Real**, tested (test repo), 1 bug ditemukan+diperbaiki |
 | Frontend ↔ Backend wiring | ✅ **Real** (Linux) — sisa: scan-paths settings & loading spinner |
-| Build Linux (.deb) | ✅ **Real**, terbukti — **fokus rilis v1.0.1** |
+| Build Linux (deb/rpm/Arch/AppImage) | ✅ **Real**, terbukti — v1.0.1 dan v1.1.0 |
 | Build Windows (.exe/installer) | ⏸ Pernah berhasil, di-TODO-kan dulu (lihat README) |
 | Build macOS | ⏸ TODO di README — perlu CI (GitHub Actions) |
-| Scheduler otomatis & notifikasi | ❌ Belum ada |
+| Scheduler otomatis | ✅ **Real** (v1.0.1) |
+| Notifikasi desktop | ❌ Belum ada (hanya flag di config) |

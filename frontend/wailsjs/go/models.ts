@@ -98,6 +98,7 @@ export namespace config {
 	    }
 	}
 	export class NewRepoDefaults {
+	    provider: string;
 	    owner: string;
 	    public: boolean;
 	    protocol: string;
@@ -111,6 +112,7 @@ export namespace config {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.provider = source["provider"];
 	        this.owner = source["owner"];
 	        this.public = source["public"];
 	        this.protocol = source["protocol"];
@@ -499,6 +501,8 @@ export namespace main {
 	}
 	export class CreateRepoRequest {
 	    path: string;
+	    provider: string;
+	    remoteUrl: string;
 	    owner: string;
 	    name: string;
 	    description: string;
@@ -515,6 +519,8 @@ export namespace main {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.path = source["path"];
+	        this.provider = source["provider"];
+	        this.remoteUrl = source["remoteUrl"];
 	        this.owner = source["owner"];
 	        this.name = source["name"];
 	        this.description = source["description"];
